@@ -1,7 +1,9 @@
-﻿import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import type { Expense, Group, Person } from '../../domain/entities'
 import type { ExpenseDistributionMode, PersonId } from '../../domain/reparto'
 import { FirestoreV4AdministrationFunctionsClient } from '../../infrastructure/functions/firestore-v4-administration-functions-client'
+import { expenseEditSites } from './admin-expense-list'
+import { createExpenseMutation, type ExpenseMutationState } from './expense-mutation'
 import { eurosToCents } from '../aportaciones/cash-contribution-request'
 import {
   individualAmountsInCents,
@@ -15,6 +17,7 @@ interface EditExpenseFormProps {
   expense: Expense
   administrationPin: string
   onGroupChanged(): Promise<void>
+  onPendingChange(pending: boolean): void
   onSaved(expense: Expense): void
   onClose(): void
 }
@@ -68,6 +71,7 @@ export function EditExpenseForm({
   expense,
   administrationPin,
   onGroupChanged,
+  onPendingChange,
   onSaved,
   onClose,
 }: EditExpenseFormProps) {
@@ -80,8 +84,11 @@ export function EditExpenseForm({
   const [mode, setMode] = useState<ExpenseDistributionMode>(initialDistribution.mode)
   const [consumptions, setConsumptions] = useState<Readonly<Record<PersonId, string>>>(initialDistribution.consumptions)
   const [individualAmounts, setIndividualAmounts] = useState<Readonly<Record<PersonId, string>>>(initialDistribution.individualAmounts)
-  const [isSaving, setIsSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [mutation, setMutation] = useState<ExpenseMutationState<Expense>>({ phase: 'idle' })
+  const [operation] = useState(() => createExpenseMutation(setMutation))
+  const isSaving = mutation.phase === 'writing'
+  const editingLocked = isSaving || mutation.phase === 'refreshing' || mutation.phase === 'refresh-error' || mutation.phase === 'complete'
+  const siteOptions = expenseEditSites(group.siteOptions, expense.siteName)
 
   useEffect(() => {
     const values = distributionValues(expense)
@@ -93,7 +100,6 @@ export function EditExpenseForm({
     setMode(values.mode)
     setConsumptions(values.consumptions)
     setIndividualAmounts(values.individualAmounts)
-    setError(null)
   }, [expense])
 
   const selectablePeople = people.filter(
@@ -142,12 +148,11 @@ export function EditExpenseForm({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (isSaving) return
+    if (editingLocked) return
 
-    setError(null)
-    setIsSaving(true)
-    try {
-      const updatedExpense = await new FirestoreV4AdministrationFunctionsClient().execute<Expense>(
+    onPendingChange(true)
+    const result = await operation.run(
+      () => new FirestoreV4AdministrationFunctionsClient().execute<Expense>(
         administrationPin,
         'editExpense',
         group.id,
@@ -162,13 +167,18 @@ export function EditExpenseForm({
             distribution: createDistribution(),
           },
         },
-      )
-      await onGroupChanged()
-      onSaved(updatedExpense)
-    } catch (reason) {
-      setError(reason instanceof Error ? `No se ha podido actualizar el gasto: ${reason.message}` : 'No se ha podido actualizar el gasto.')
-    } finally {
-      setIsSaving(false)
+      ),
+      onGroupChanged,
+    )
+    if (result?.phase === 'write-error' || result?.phase === 'complete') onPendingChange(false)
+    if (result?.phase === 'complete') onSaved(result.value)
+  }
+
+  async function retryRefresh() {
+    const result = await operation.retryRefresh(onGroupChanged)
+    if (result?.phase === 'complete') {
+      onPendingChange(false)
+      onSaved(result.value)
     }
   }
 
@@ -179,26 +189,31 @@ export function EditExpenseForm({
           <p className="eyebrow">Gastos</p>
           <h2 id="edit-expense-title">Editar gasto</h2>
         </div>
-        <button type="button" disabled={isSaving} onClick={onClose}>Cerrar edición</button>
+        <button type="button" disabled={editingLocked} onClick={onClose}>Cerrar edición</button>
       </div>
       <form className="expense-form" onSubmit={handleSubmit}>
-        <label>Fecha<input type="date" value={date} disabled={isSaving} onChange={(event) => setDate(event.target.value)} required /></label>
-        <label>Sitio<select value={siteName} disabled={isSaving} onChange={(event) => setSiteName(event.target.value)} required><option value="">Selecciona un sitio</option>{group.siteOptions.map((site) => <option key={site.id} value={site.name}>{site.name}</option>)}</select></label>
-        <label>Concepto<input value={concept} disabled={isSaving} onChange={(event) => setConcept(event.target.value)} required /></label>
-        <label>Importe total (€)<input value={totalInEuros} disabled={isSaving} onChange={(event) => setTotalInEuros(event.target.value)} inputMode="decimal" placeholder="0,00" required /></label>
-        <fieldset disabled={isSaving}>
+        <label>Fecha<input type="date" value={date} disabled={editingLocked} onChange={(event) => setDate(event.target.value)} required /></label>
+        <label>Sitio<select value={siteName} disabled={editingLocked} onChange={(event) => setSiteName(event.target.value)} required><option value="">Selecciona un sitio</option>{siteOptions.map((site) => <option key={site} value={site}>{site}</option>)}</select></label>
+        <label>Concepto<input value={concept} disabled={editingLocked} onChange={(event) => setConcept(event.target.value)} required /></label>
+        <label>Importe total (€)<input value={totalInEuros} disabled={editingLocked} onChange={(event) => setTotalInEuros(event.target.value)} inputMode="decimal" placeholder="0,00" required /></label>
+        <fieldset disabled={editingLocked}>
           <legend>Participantes</legend>
           {selectablePeople.map((person) => <label key={person.id}><input type="checkbox" checked={participantIds.includes(person.id)} onChange={(event) => toggleParticipant(person.id, event.target.checked)} />{person.name}{!person.isActive ? ' (inactiva histórica)' : ''}</label>)}
         </fieldset>
-        <label>Reparto<select value={mode} disabled={isSaving} onChange={(event) => setMode(event.target.value as ExpenseDistributionMode)}><option value="igual">Igual</option><option value="consumiciones">Consumiciones</option><option value="importe">Importe por persona</option></select></label>
-        {mode === 'consumiciones' && <div className="distribution-fields">{participantIds.map((personId) => <label key={personId}>Consumiciones de {personName(personId)}<input type="number" min="1" step="1" disabled={isSaving} required value={consumptions[personId] ?? ''} onChange={(event) => setConsumptions((current) => ({ ...current, [personId]: event.target.value }))} /></label>)}</div>}
-        {mode === 'importe' && <div className="distribution-fields">{participantIds.map((personId) => <label key={personId}>Importe de {personName(personId)} (€)<input inputMode="decimal" disabled={isSaving} required value={individualAmounts[personId] ?? ''} onChange={(event) => setIndividualAmounts((current) => ({ ...current, [personId]: event.target.value }))} /></label>)}</div>}
+        <label>Reparto<select value={mode} disabled={editingLocked} onChange={(event) => setMode(event.target.value as ExpenseDistributionMode)}><option value="igual">Igual</option><option value="consumiciones">Consumiciones</option><option value="importe">Importe por persona</option></select></label>
+        {mode === 'consumiciones' && <div className="distribution-fields">{participantIds.map((personId) => <label key={personId}>Consumiciones de {personName(personId)}<input type="number" min="1" step="1" disabled={editingLocked} required value={consumptions[personId] ?? ''} onChange={(event) => setConsumptions((current) => ({ ...current, [personId]: event.target.value }))} /></label>)}</div>}
+        {mode === 'importe' && <div className="distribution-fields">{participantIds.map((personId) => <label key={personId}>Importe de {personName(personId)} (€)<input inputMode="decimal" disabled={editingLocked} required value={individualAmounts[personId] ?? ''} onChange={(event) => setIndividualAmounts((current) => ({ ...current, [personId]: event.target.value }))} /></label>)}</div>}
         {mode === 'importe' && individualSummary && <p className={`individual-amount-summary ${individualSummary.matchesTotal ? 'matches' : 'mismatch'}`}>Suma individual: {formatCurrency(individualSummary.assignedInCents)} · Total: {formatCurrency(individualSummary.totalInCents)}{individualSummary.matchesTotal ? ' ✓' : ' — debe coincidir exactamente'}</p>}
-        <button type="submit" disabled={isSaving || (mode === 'importe' && individualSummary !== null && !individualSummary.matchesTotal)}>{isSaving ? 'Guardando…' : 'Guardar cambios'}</button>
+        <button type="submit" disabled={editingLocked || (mode === 'importe' && individualSummary !== null && !individualSummary.matchesTotal)}>{isSaving ? 'Guardando…' : 'Guardar cambios'}</button>
       </form>
-      {error && <p className="form-error" role="alert">{error}</p>}
+      {mutation.phase === 'write-error' && <p className="form-error" role="alert">No se ha podido actualizar el gasto: {mutation.error}</p>}
+      {mutation.phase === 'refreshing' && <p className="operation-message" role="status">Gasto guardado. Actualizando la vista…</p>}
+      {mutation.phase === 'refresh-error' && (
+        <div>
+          <p className="form-error" role="alert">El gasto se ha guardado, pero no se ha podido actualizar la vista: {mutation.error}</p>
+          <button type="button" onClick={() => void retryRefresh()}>Reintentar recarga</button>
+        </div>
+      )}
     </section>
   )
 }
-
-

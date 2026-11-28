@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Expense, Person } from '../../domain/entities'
-import { compactExpenseParticipants, expenseAllocationDetails, visibleAdminExpenses } from './admin-expense-list'
+import { compactExpenseParticipants, expenseAllocationDetails, expenseEditSites, visibleAdminExpenses, withExpenseDeletionNotice } from './admin-expense-list'
 
 const people: readonly Person[] = [
   { id: 'ana', groupId: 'general', name: 'Ana', phone: '', isActive: true },
@@ -31,4 +31,22 @@ describe('vista administrativa compacta de gastos', () => {
       { personId: 'dani', personName: 'Dani', amountInCents: 200 },
     ])
   })
+
+  it('mantiene el sitio original disponible aunque no figure en el catálogo, sin duplicar los sitios fijos', () => {
+    const sites = [{ id: 'flap', name: 'Flap' }, { id: 'lydo', name: 'Lydo' }]
+    expect(expenseEditSites(sites, 'Cantina Manolo')).toEqual(['Flap', 'Lydo', 'Cantina Manolo'])
+    expect(expenseEditSites(sites, 'Lydo')).toEqual(['Flap', 'Lydo'])
+    expect(expenseEditSites([], 'Cantina Manolo')).toEqual(['Cantina Manolo'])
+    expect(expenseEditSites(sites, '')).toEqual(['Flap', 'Lydo'])
+  })
+
+  it('conserva el lugar del aviso de eliminación sin duplicarlo durante la recarga', () => {
+    const visible = expenses.slice(0, 3)
+    const selection = { expense: visible[1], index: 1 }
+    expect(withExpenseDeletionNotice(visible, selection)).toBe(visible)
+    expect(withExpenseDeletionNotice([visible[0], visible[2]], selection)).toEqual(visible)
+    expect(withExpenseDeletionNotice([], selection)).toEqual([selection.expense])
+    expect(withExpenseDeletionNotice([visible[0]], null)).toEqual([visible[0]])
+  })
+
 })

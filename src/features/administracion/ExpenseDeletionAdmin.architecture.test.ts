@@ -31,4 +31,17 @@ describe('presentación administrativa de gastos', () => {
     expect(source).toContain('ExpenseShareCard')
     expect(source).toContain('WhatsApp')
   })
+
+  it('renderiza la confirmación, el error y el resultado dentro de la fila del gasto seleccionado', () => {
+    const rowsStart = source.indexOf('rows.map((expense, index) =>')
+    const rowsEnd = source.indexOf('</Fragment>', rowsStart)
+    const row = source.slice(rowsStart, rowsEnd)
+    expect(row).toContain('selectedForDeletion && <li className="expense-delete-confirmation">')
+    expect(row).toContain('Confirmar eliminación')
+    expect(row).toContain('autoFocus')
+    expect(row).toContain('No se ha podido eliminar el gasto')
+    expect(row).toContain('Gasto eliminado')
+    expect(row).toContain('operation.retryRefresh(onGroupChanged)')
+  })
+
 })

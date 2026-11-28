@@ -117,6 +117,7 @@ export function AdministrationPage({
       {area === 'expenses' && (
         <section className="administration-area" aria-label="Gastos">
           <ExpenseDeletionAdmin
+            key={entities.group.id}
             group={entities.group}
             people={entities.people}
             expenses={entities.expenses}

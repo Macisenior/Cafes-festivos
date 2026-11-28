@@ -356,7 +356,7 @@ select {
 }
 
 .expense-delete-confirmation {
-  margin-top: 0.9rem;
+  margin: 0;
   padding: 0.8rem;
   color: #742c2c;
   background: #fff1f1;
@@ -371,6 +371,7 @@ select {
 
 .expense-delete-confirmation div {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.6rem;
   margin-top: 0.75rem;
 }

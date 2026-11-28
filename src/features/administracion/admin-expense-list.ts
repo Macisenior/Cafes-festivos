@@ -1,4 +1,4 @@
-import type { Expense, GroupId, Person } from '../../domain/entities'
+import type { Expense, Group, GroupId, Person } from '../../domain/entities'
 import type { ExpenseDistributionMode } from '../../domain/reparto'
 
 export type AdminExpensePeriod = 'current-month' | 'all'
@@ -54,4 +54,19 @@ export function expenseAllocationDetails(expense: Expense, people: readonly Pers
     personName: peopleById.get(allocation.personId) ?? 'Persona no disponible',
     amountInCents: allocation.amountInCents,
   }))
+}
+
+/** Incluye el sitio registrado, aunque ya no esté en el catálogo del grupo. */
+export function expenseEditSites(siteOptions: Group['siteOptions'], originalSite: string): readonly string[] {
+  const names = siteOptions.map((site) => site.name)
+  return originalSite !== '' && !names.includes(originalSite) ? [...names, originalSite] : names
+}
+
+/** Conserva la posición del aviso cuando la recarga ya ha retirado el gasto de la lista. */
+export function withExpenseDeletionNotice(
+  expenses: readonly Expense[],
+  selection: { expense: Expense; index: number } | null,
+): readonly Expense[] {
+  if (selection === null || expenses.some((expense) => expense.id === selection.expense.id)) return expenses
+  return [...expenses.slice(0, selection.index), selection.expense, ...expenses.slice(selection.index)]
 }
