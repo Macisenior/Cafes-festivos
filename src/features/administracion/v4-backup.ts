@@ -1,3 +1,4 @@
+import { assertClassicGroup } from '../../domain/groups'
 import type { GroupFinancialEntities } from '../../domain/financial-adapter'
 import type { Contribution, Expense, Group, Person } from '../../domain/entities'
 
@@ -14,6 +15,7 @@ export interface V4Backup {
 export interface V4BackupSummary { groups: number; people: number; contributions: number; expenses: number }
 
 export function createV4Backup(groups: readonly GroupFinancialEntities[], generatedAt: string): V4Backup {
+  groups.forEach(({ group }) => assertClassicGroup(group))
   return { format: V4_BACKUP_FORMAT, version: V4_BACKUP_VERSION, generatedAt, groups }
 }
 
@@ -42,6 +44,7 @@ export function validateV4Backup(value: unknown): V4Backup {
   const ids = new Set<string>()
   const groups = value.groups.map((entry): GroupFinancialEntities => {
     if (!isRecord(entry) || !validGroup(entry.group) || !Array.isArray(entry.people) || !Array.isArray(entry.contributions) || !Array.isArray(entry.expenses)) throw new Error('La estructura de un grupo de la copia no es válida.')
+    assertClassicGroup(entry.group)
     const groupId = entry.group.id
     if (ids.has(groupId)) throw new Error('La copia contiene identificadores de grupo duplicados.')
     ids.add(groupId)

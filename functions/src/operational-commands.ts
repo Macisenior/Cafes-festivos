@@ -1,4 +1,5 @@
 import { addCashContribution, ContributionDomainError, type NewContributionInput } from '../../src/domain/contributions'
+import { assertClassicGroup, GroupDomainError } from '../../src/domain/groups'
 import type { Contribution, Expense, Group, Person } from '../../src/domain/entities'
 import { createExpense, ExpenseDomainError, type NewExpenseInput } from '../../src/domain/expenses'
 
@@ -56,6 +57,7 @@ export async function createCashContributionCommand(
   assertGroupId(command.input?.groupId)
 
   const snapshot = await writes.readGroup(command.input.groupId)
+  assertClassicGroup(snapshot.group)
   const contribution = addCashContribution(snapshot.people, snapshot.contributions, command.input)
   await writes.createContribution(contribution)
   return contribution
@@ -71,11 +73,12 @@ export async function createExpenseCommand(
   assertGroupId(command.input?.groupId)
 
   const snapshot = await writes.readGroup(command.input.groupId)
+  assertClassicGroup(snapshot.group)
   const expense = createExpense(snapshot.group, snapshot.people, snapshot.expenses, command.input)
   await writes.createExpense(expense)
   return expense
 }
 
 export function isOperationalDomainError(error: unknown): error is ContributionDomainError | ExpenseDomainError | OperationalRequestError {
-  return error instanceof ContributionDomainError || error instanceof ExpenseDomainError || error instanceof OperationalRequestError
+  return error instanceof ContributionDomainError || error instanceof ExpenseDomainError || error instanceof GroupDomainError || error instanceof OperationalRequestError
 }

@@ -102,3 +102,6 @@ export const createExpenseV4 = onCall({ region: V4_FUNCTIONS_REGION, secrets: [o
 export { administrationV4, verifyAdministrationPin } from './administration-functions'
 
 export { previewV3BackupReplacementV4, replaceV3BackupGroupV4 } from './maintenance-functions'
+
+export { bodeguicaV4 } from './bodeguica-functions'
+export { bodeguicaAdministrationV4 } from './bodeguica-administration-functions'

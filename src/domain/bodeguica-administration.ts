@@ -1,0 +1,70 @@
+import type { BodeguicaConsumption, BodeguicaGroup, BodeguicaPurchase } from './bodeguica'
+import type { Contribution, Person } from './entities'
+
+export const BODEGUICA_AUDIT_COLLECTION = 'auditoria'
+export const BODEGUICA_CHECKPOINT_COLLECTION = 'puntos_restauracion'
+export const BODEGUICA_BACKUP_FORMAT = 'gastos-del-grupo-v4-bodeguica'
+export const BODEGUICA_BACKUP_VERSION = 1
+
+interface AuditBase {
+  id: string
+  groupId: string
+  actorUid: string
+  recordedAt: string
+  requestFingerprint: string
+  reason: string
+}
+
+export type BodeguicaAudit = AuditBase & (
+  | { kind: 'purchase'; before: BodeguicaPurchase; after: BodeguicaPurchase }
+  | { kind: 'consumption'; before: BodeguicaConsumption; after: BodeguicaConsumption }
+  | { kind: 'restore'; sourceGeneratedAt: string; beforeFingerprint: string; afterFingerprint: string }
+)
+
+export interface BodeguicaBackupData {
+  group: BodeguicaGroup
+  people: readonly Person[]
+  contributions: readonly Contribution[]
+  purchases: readonly BodeguicaPurchase[]
+  consumptions: readonly BodeguicaConsumption[]
+  audit: readonly BodeguicaAudit[]
+}
+
+export interface BodeguicaBackup extends BodeguicaBackupData {
+  format: typeof BODEGUICA_BACKUP_FORMAT
+  version: typeof BODEGUICA_BACKUP_VERSION
+  generatedAt: string
+}
+
+export interface BodeguicaBackupCounts {
+  people: number
+  contributions: number
+  purchases: number
+  consumptions: number
+  cashInCents: number
+  pendingInCents: number
+}
+
+export interface BodeguicaRestorePreview {
+  token: string
+  generatedAt: string
+  before: BodeguicaBackupCounts
+  after: BodeguicaBackupCounts
+}
+
+interface CorrectionInput {
+  operationId: string
+  expectedRevision: string | null
+  reason: string
+}
+
+export type BodeguicaCorrectionRequest =
+  | { action: 'correctPurchase'; input: CorrectionInput & Pick<BodeguicaPurchase, 'id' | 'date' | 'concept' | 'originalAmountInCents'> }
+  | { action: 'correctConsumption'; input: CorrectionInput & Pick<BodeguicaConsumption, 'id' | 'date' | 'lines' | 'participantIds'> }
+
+export type BodeguicaAdministrationRequest =
+  | BodeguicaCorrectionRequest
+  | { action: 'export' }
+  | { action: 'previewRestore'; backup: unknown }
+  | { action: 'restore'; backup: unknown; token: string; operationId: string }
+  | { action: 'checkpoint'; operationId: string }

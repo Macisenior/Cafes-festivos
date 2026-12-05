@@ -1,0 +1,597 @@
+.information-page.bodeguica-information,
+.bodeguica-operation-page {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  color: #203d35;
+}
+
+.bodeguica-page-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+  margin: 0;
+}
+
+.bodeguica-page-heading h2 {
+  margin: 0;
+  font-size: clamp(1.45rem, 5vw, 2rem);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.information-page.bodeguica-information > .bodeguica-page-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  margin: 0;
+}
+
+.app-shell > label:has(+ .bodeguica-information, + .bodeguica-operation-page) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.55rem;
+  margin-bottom: 0.85rem;
+  color: #42685b;
+  font-size: 0.82rem;
+  font-weight: 680;
+}
+
+.app-shell > label:has(+ .bodeguica-information, + .bodeguica-operation-page) select {
+  max-width: 100%;
+  min-height: 2.45rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid #c8dcd3;
+  border-radius: 0.55rem;
+  background: #fff;
+  color: #233d35;
+  font-size: 0.9rem;
+}
+
+.bodeguica-context {
+  margin: 0 0 0.2rem;
+  color: #4a6d60;
+  font-size: 0.81rem;
+  font-weight: 700;
+}
+
+.bodeguica-treasury {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.bodeguica-cash {
+  padding: clamp(1.3rem, 5vw, 2.4rem);
+  border-radius: 1.4rem;
+  color: #fff;
+  background:
+    radial-gradient(ellipse at 92% -20%, #7fdac16e, transparent 62%),
+    linear-gradient(135deg, #0d7666, #09483d);
+  box-shadow: 0 0.6rem 1.6rem #0d76662e;
+}
+
+.bodeguica-cash h3 {
+  margin: 0;
+  color: #d7f6ec;
+  font-size: clamp(0.95rem, 3vw, 1.1rem);
+}
+
+.bodeguica-cash > strong {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: clamp(2.6rem, 11vw, 5rem);
+  font-weight: 780;
+  letter-spacing: -0.06em;
+  line-height: 1.06;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.bodeguica-metrics,
+.bodeguica-account-grid,
+.bodeguica-purchase-grid {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bodeguica-metrics,
+.bodeguica-account-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.bodeguica-metrics > div {
+  padding: 0.74rem;
+  border: 1px solid #dce8e2;
+  border-radius: 0.8rem;
+  background: #fff;
+}
+
+.bodeguica-metrics dt,
+.bodeguica-account-totals dt,
+.bodeguica-purchase-amounts dt {
+  color: #49675c;
+  font-size: 0.77rem;
+  line-height: 1.25;
+}
+
+.bodeguica-metrics dd {
+  margin: 0.25rem 0 0;
+  color: #174437;
+  font-size: clamp(1.05rem, 4vw, 1.4rem);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.bodeguica-information .bodeguica-panel {
+  display: grid;
+  gap: 0.7rem;
+  min-width: 0;
+  margin: 0;
+  padding: clamp(0.85rem, 3vw, 1.2rem);
+  border: 1px solid #dce8e2;
+  border-radius: 1rem;
+  background: #fff;
+}
+
+.bodeguica-panel h3 {
+  margin: 0;
+  color: #203d35;
+  font-size: 1.08rem;
+}
+
+.bodeguica-panel p {
+  margin: 0;
+}
+
+.bodeguica-information .bodeguica-account-grid > .bodeguica-account {
+  min-width: 0;
+  margin: 0;
+  padding: 0.72rem 0.78rem;
+  border-radius: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.bodeguica-account-top {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.42rem;
+}
+
+.bodeguica-account-top small {
+  display: block;
+  color: #546a62;
+}
+
+.bodeguica-avatar {
+  display: grid;
+  place-items: center;
+  align-self: start;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: #e0eee8;
+  font-size: 0.82rem;
+  font-weight: 750;
+}
+
+.bodeguica-avatar.negative {
+  background: #f7e1e2;
+}
+
+.bodeguica-account-top .person-balance {
+  grid-column: 1 / -1;
+  font-size: clamp(1.24rem, 4.8vw, 1.6rem);
+  text-align: left;
+  white-space: normal;
+}
+
+.bodeguica-account-totals,
+.bodeguica-purchase-amounts {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0.55rem 0 0;
+}
+
+.bodeguica-account-totals {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.bodeguica-account-totals dt {
+  font-size: 0.72rem;
+  overflow-wrap: normal;
+}
+
+@media (max-width: 23rem) {
+  .bodeguica-account-grid { grid-template-columns: minmax(0, 1fr); }
+}
+.bodeguica-account-totals dd,
+.bodeguica-purchase-amounts dd {
+  margin: 0.16rem 0 0;
+  font-weight: 700;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.bodeguica-purchase-card {
+  display: grid;
+  gap: 0.65rem;
+  min-width: 0;
+  padding: 0.85rem;
+  border: 1px solid #dce8e2;
+  border-radius: 0.85rem;
+  background: #fff;
+}
+
+.bodeguica-panel .bodeguica-purchase-card {
+  background: #f8fbf9;
+}
+
+.bodeguica-purchase-heading {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.6rem;
+}
+
+.bodeguica-purchase-heading h4 {
+  margin: 0 0 0.17rem;
+  color: #1c4537;
+  font-size: 0.97rem;
+  overflow-wrap: anywhere;
+}
+
+.bodeguica-purchase-heading small {
+  color: #526a62;
+}
+
+.bodeguica-purchase-complete {
+  align-self: flex-start;
+  padding: 0.15rem 0.45rem;
+  border-radius: 1rem;
+  background: #e0eee8;
+  color: #325f50;
+  font-size: 0.74rem;
+}
+
+.bodeguica-purchase-amounts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: baseline;
+  margin: 0;
+}
+
+.bodeguica-purchase-amounts .bodeguica-pending-amount dd {
+  color: #0c7258;
+}
+
+.bodeguica-purchase-card progress {
+  appearance: none;
+  width: 100%;
+  height: 0.38rem;
+  border: 0;
+  border-radius: 2rem;
+  overflow: hidden;
+  color: #168264;
+  background: #e0eee8;
+}
+
+.bodeguica-purchase-card progress::-webkit-progress-bar { background: #e0eee8; }
+.bodeguica-purchase-card progress::-webkit-progress-value { background: #168264; border-radius: 2rem; }
+.bodeguica-purchase-card progress::-moz-progress-bar { background: #168264; border-radius: 2rem; }
+
+.bodeguica-date-filters,
+.bodeguica-primary-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  gap: 0.65rem;
+  align-items: end;
+}
+
+.bodeguica-date-filters label,
+.bodeguica-statement-person,
+.bodeguica-operation-form label {
+  display: grid;
+  gap: 0.28rem;
+  min-width: 0;
+  font-size: 0.86rem;
+  font-weight: 650;
+}
+
+.bodeguica-information :is(input, select),
+.bodeguica-operation-form :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.55rem;
+  border: 1px solid #c8dcd3;
+  border-radius: 0.55rem;
+  background: #fff;
+  color: #233d35;
+  font-size: 1rem;
+}
+
+.bodeguica-information .bodeguica-statement-total {
+  margin: 0;
+  padding: 0.65rem;
+  font-size: 0.91rem;
+}
+
+.bodeguica-records {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bodeguica-records > li {
+  padding: 0.6rem 0;
+  border-bottom: 1px solid #dfeae4;
+}
+
+.bodeguica-history {
+  margin: 0;
+}
+
+.bodeguica-history > li {
+  padding: 0.68rem 0.75rem;
+  border: 1px solid #deebe5;
+  border-radius: 0.66rem;
+  background: #f8fbfa;
+}
+
+.bodeguica-history details {
+  margin-top: 0.4rem;
+}
+
+.bodeguica-history summary {
+  color: #146653;
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.bodeguica-record-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.bodeguica-record-heading > :last-child {
+  white-space: nowrap;
+}
+
+.bodeguica-operational-cash {
+  display: grid;
+  gap: 0.08rem;
+  min-width: min(100%, 8rem);
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.75rem;
+  background: #dff3ea;
+  color: #145844;
+  font-variant-numeric: tabular-nums;
+}
+
+.bodeguica-operational-cash span {
+  font-size: 0.76rem;
+}
+
+.bodeguica-operational-cash strong {
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.bodeguica-operation-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.35rem;
+  padding: 0.3rem;
+  border-radius: 0.85rem;
+  background: #e5eee9;
+}
+
+.bodeguica-operation-tabs button,
+.bodeguica-participants button,
+.bodeguica-primary-button,
+.bodeguica-secondary-button,
+.bodeguica-date-filters button {
+  min-width: 0;
+  min-height: 2.85rem;
+  padding: 0.48rem 0.58rem;
+  border: 1px solid transparent;
+  border-radius: 0.62rem;
+  font-size: 0.87rem;
+  font-weight: 740;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.bodeguica-operation-tabs button {
+  color: #295547;
+  background: transparent;
+}
+
+.bodeguica-operation-tabs button[aria-pressed='true'],
+.bodeguica-primary-button {
+  background: #0d6958;
+  color: #fff;
+  box-shadow: 0 0.2rem 0.45rem #0d695827;
+}
+
+.bodeguica-secondary-button,
+.bodeguica-date-filters button {
+  border-color: #cee3d9;
+  color: #195b48;
+  background: #edf7f2;
+}
+
+.bodeguica-operation-page button:disabled,
+.bodeguica-information button:disabled {
+  opacity: 0.58;
+  cursor: default;
+}
+
+.bodeguica-operation-form {
+  min-width: 0;
+  padding: clamp(0.75rem, 3vw, 1.1rem);
+  border: 1px solid #dce8e2;
+  border-radius: 1rem;
+  background: #fff;
+}
+
+.bodeguica-operation-form fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.bodeguica-operation-fields {
+  display: grid;
+  gap: 1.05rem;
+}
+
+.bodeguica-operation-block legend {
+  margin-bottom: 0.45rem;
+  color: #25493d;
+  font-weight: 750;
+}
+
+.bodeguica-purchase-input {
+  padding-top: 0.55rem;
+  border-top: 1px solid #e3eee8;
+}
+
+.bodeguica-participants {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.2rem), 1fr));
+  gap: 0.45rem;
+}
+
+.bodeguica-participants button {
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
+  min-height: 3rem;
+  border-color: #d5e5dd;
+  background: #f7fbf9;
+  color: #294d40;
+  text-align: left;
+}
+
+.bodeguica-participants button[aria-pressed='true'] {
+  border-color: #6fa994;
+  background: #ddf2e7;
+  color: #145540;
+}
+
+.bodeguica-selection-mark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 1.05rem;
+  height: 1.05rem;
+  border: 1px solid #80a99b;
+  border-radius: 50%;
+  font-size: 0.75rem;
+}
+
+.bodeguica-participants button[aria-pressed='true'] .bodeguica-selection-mark {
+  background: #14694f;
+  border-color: #14694f;
+  color: #fff;
+}
+
+.bodeguica-consumption-preview {
+  padding: 0.75rem;
+  border: 1px solid #cde7da;
+  border-radius: 0.8rem;
+  background: #eaf7f0;
+}
+
+.bodeguica-preview-totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.bodeguica-preview-totals span {
+  display: block;
+  font-size: 0.78rem;
+}
+
+.bodeguica-preview-totals strong {
+  display: block;
+  color: #105941;
+  font-size: clamp(1.05rem, 4.3vw, 1.55rem);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.bodeguica-consumption-preview p {
+  margin: 0.42rem 0 0;
+  font-size: 0.8rem;
+}
+
+.bodeguica-preview-shares {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.55rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.84rem;
+}
+
+.bodeguica-preview-shares li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.bodeguica-information :focus-visible,
+.bodeguica-operation-page :focus-visible {
+  outline: 2px solid #168264;
+  outline-offset: 3px;
+}
+
+.bodeguica-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (min-width: 38rem) {
+  .bodeguica-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .bodeguica-purchase-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bodeguica-primary-button { justify-self: end; min-width: 10rem; }
+}
+
+.bodeguica-administration {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.bodeguica-administration .section-heading {
+  flex-wrap: wrap;
+  align-items: start;
+}
+
+.bodeguica-administration :is(input, select, fieldset, button) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.bodeguica-administration button {
+  white-space: normal;
+}

@@ -1,4 +1,5 @@
 import { createGlobalFinancialView, type GlobalFinancialView, type GroupFinancialEntities } from '../../domain/financial-adapter'
+import { isClassicGroup } from '../../domain/groups'
 import type { Group, GroupId } from '../../domain/entities'
 
 export interface V4GlobalWalletReadPort {
@@ -22,7 +23,7 @@ export class FirestoreV4GlobalWalletReadService {
   }
 
   async readCurrentWallet(): Promise<V4GlobalWalletReadResult> {
-    const groups = await this.reader.listAvailableGroups()
+    const groups = (await this.reader.listAvailableGroups()).filter(isClassicGroup)
     const entities = await Promise.all(groups.map((group) => this.reader.readGroup(group.id)))
 
     return { groups, entities, financialView: createGlobalFinancialView(entities) }

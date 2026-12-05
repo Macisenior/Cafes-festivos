@@ -41,6 +41,18 @@ function assertExpenseTotal(expense: Expense): void {
   assertParticipants(expense.participantIds)
 }
 
+/** Reparte céntimos a partes iguales y asigna los restos siguiendo el orden recibido. */
+export function calculateEqualAllocations(totalInCents: AmountInCents, participantIds: readonly PersonId[]): readonly ExpenseAllocation[] {
+  assertAmountInCents(totalInCents, 'El total del gasto')
+  assertParticipants(participantIds)
+  const baseAmount = Math.floor(totalInCents / participantIds.length)
+  const remainingCents = totalInCents % participantIds.length
+
+  return participantIds.map((personId, index) => ({
+    personId,
+    amountInCents: baseAmount + (index < remainingCents ? 1 : 0),
+  }))
+}
 /**
  * Calcula el reparto canónico de un gasto. El resultado siempre está expresado
  * en céntimos y suma exactamente el total del gasto.
@@ -49,15 +61,8 @@ export function calculateExpenseAllocations(expense: Expense): readonly ExpenseA
   assertExpenseTotal(expense)
 
   switch (expense.distribution.mode) {
-    case 'igual': {
-      const baseAmount = Math.floor(expense.totalInCents / expense.participantIds.length)
-      const remainingCents = expense.totalInCents % expense.participantIds.length
-
-      return expense.participantIds.map((personId, index) => ({
-        personId,
-        amountInCents: baseAmount + (index < remainingCents ? 1 : 0),
-      }))
-    }
+    case 'igual':
+      return calculateEqualAllocations(expense.totalInCents, expense.participantIds)
 
     case 'consumiciones': {
       const distribution = expense.distribution

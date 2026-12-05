@@ -18,12 +18,18 @@ service cloud.firestore {
     match /gastos/{document=**} {
       allow read, write: if isAuthenticated();
     }
+    function isClassicGroup(groupId) {
+      return get(/databases/$(database)/documents/grupos_v4/$(groupId)).data.get('mode', 'classic') == 'classic';
+    }
+
     match /grupos_v4/{groupId} {
+      // El documento raíz es la ficha del catálogo y permite seleccionar la modalidad.
       allow read: if isAuthenticated();
       allow write: if false;
 
-      match /{document=**} {
-        allow read: if isAuthenticated();
+      // Bodeguica consulta sus datos exclusivamente mediante Functions con PIN.
+      match /{subcollection}/{document=**} {
+        allow read: if isAuthenticated() && isClassicGroup(groupId);
         allow write: if false;
       }
     }

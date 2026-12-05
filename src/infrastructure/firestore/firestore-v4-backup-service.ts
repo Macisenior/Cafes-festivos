@@ -1,4 +1,5 @@
 import { collection, deleteDoc, doc, getDocs, setDoc, type Firestore } from 'firebase/firestore'
+import { assertClassicGroup } from '../../domain/groups'
 import type { GroupFinancialEntities } from '../../domain/financial-adapter'
 import { createV4Backup, parseV4Backup, type V4Backup } from '../../features/administracion/v4-backup'
 import { V4_GROUPS_COLLECTION } from './v4-group-records'
@@ -32,7 +33,9 @@ export class FirestoreV4BackupPersistence implements V4BackupPersistencePort {
   constructor(firestore: Firestore) { this.firestore = firestore }
 
   async replaceAll(backup: V4Backup): Promise<void> {
+    backup.groups.forEach(({ group }) => assertClassicGroup(group))
     const currentGroups = await getDocs(collection(this.firestore, V4_GROUPS_COLLECTION))
+    currentGroups.docs.forEach((snapshot) => assertClassicGroup(snapshot.data()))
     for (const groupSnapshot of currentGroups.docs) {
       const groupRef = doc(this.firestore, V4_GROUPS_COLLECTION, groupSnapshot.id)
       const [people, contributions, expenses] = await Promise.all(['personas', 'aportaciones', 'gastos'].map((name) => getDocs(collection(groupRef, name))))

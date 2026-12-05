@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Firestore } from 'firebase/firestore'
+import { isClassicGroup } from '../domain/groups'
 import { createGroupFinancialView } from '../domain/financial-adapter'
 import type { GroupFinancialEntities, GroupFinancialView } from '../domain/financial-adapter'
 import type { Group } from '../domain/entities'
@@ -16,6 +17,9 @@ import {
   restoreSelectedPersonId,
   saveSelectedPersonId,
 } from '../features/identificacion/local-user'
+import { BodeguicaAdministrationPage } from '../features/bodeguica/BodeguicaAdministrationPage'
+import { BodeguicaInformationPage } from '../features/bodeguica/BodeguicaInformationPage'
+import { BodeguicaOperationalPage } from '../features/bodeguica/BodeguicaOperationalPage'
 import { OperationalPage } from '../features/operativa/OperationalPage'
 import { AdministrationPage } from '../features/administracion/AdministrationPage'
 import { PinGuard } from '../features/acceso/PinGuard'
@@ -32,6 +36,7 @@ type WorkspaceState =
       status: 'ready'
       firestore: Firestore
       availableGroups: readonly Group[]
+      bodeguicaGroups: readonly Group[]
       entities: GroupFinancialEntities
       financialView: GroupFinancialView
     }
@@ -39,6 +44,7 @@ type WorkspaceState =
 /** Conserva una única lectura, un único grupo activo y un único recálculo compartidos por las pantallas V4. */
 export function GroupWorkspace() {
   const [state, setState] = useState<WorkspaceState>({ status: 'loading' })
+  const [bodeguicaId, setBodeguicaId] = useState('')
   const [screen, setScreen] = useState<Screen>('information')
   const [accessSessions, setAccessSessions] = useState(initialAccessSessions)
   const [operationalPin, setOperationalPin] = useState<string | null>(null)
@@ -60,7 +66,9 @@ export function GroupWorkspace() {
       try {
         const firestore = await connectFirebaseForReadOnly()
         const groupReader = new FirestoreV4GroupReadService(firestore)
-        const availableGroups = await groupReader.listAvailableGroups()
+        const listedGroups = await groupReader.listAvailableGroups()
+        const availableGroups = listedGroups.filter(isClassicGroup)
+        const bodeguicaGroups = listedGroups.filter((group) => group.mode === 'bodeguica')
         const requestedGroupId = restoreActiveGroupId(
           window.localStorage,
           availableGroups.map((group) => group.id),
@@ -73,7 +81,7 @@ export function GroupWorkspace() {
 
         if (!cancelled) {
           saveActiveGroupId(window.localStorage, entities.group.id)
-          setState({ status: 'ready', firestore, availableGroups, entities, financialView })
+          setState({ status: 'ready', firestore, availableGroups, bodeguicaGroups, entities, financialView })
           restorePersonForGroup(entities)
         }
       } catch {
@@ -102,7 +110,13 @@ export function GroupWorkspace() {
       groupReader.listAvailableGroups(),
       groupReader.readGroup(state.entities.group.id),
     ])
-    setState({ ...state, availableGroups, entities, financialView: createGroupFinancialView(entities) })
+    setState({
+      ...state,
+      availableGroups: availableGroups.filter(isClassicGroup),
+      bodeguicaGroups: availableGroups.filter((group) => group.mode === 'bodeguica'),
+      entities,
+      financialView: createGroupFinancialView(entities),
+    })
   }
 
   async function changeGroup(nextGroupId: string) {
@@ -139,6 +153,17 @@ export function GroupWorkspace() {
   if (state.status === 'loading') return <main className="app-shell status-page">Cargando el grupo…</main>
   if (state.status === 'error') return <main className="app-shell status-page">{state.message}</main>
 
+  const operationalAccess = {
+    area: 'operational' as const,
+    isUnlocked: accessSessions.operational,
+    isConfigured: true,
+    validatePin: (pin: string) => new FirestoreV4OperationalFunctionsClient().verifyOperationalPin(pin),
+    onUnlock: (pin: string) => {
+      setOperationalPin(pin)
+      setAccessSessions((sessions) => unlockArea(sessions, 'operational'))
+    },
+  }
+  const bodeguica = state.bodeguicaGroups.find((group) => group.id === bodeguicaId)
   const selectedPerson = getActivePeople(state.entities.people, state.entities.group.id)
     .find((person) => person.id === selectedPersonId) ?? null
 
@@ -150,25 +175,38 @@ export function GroupWorkspace() {
         <button type="button" className={screen === 'administration' ? 'active' : ''} onClick={() => setScreen('administration')}>Administración</button>
       </nav>
       {screen === 'information' ? (
-        <InformationPage
-          firestore={state.firestore}
-          entities={state.entities}
-          financialView={state.financialView}
-          selectedPerson={selectedPerson}
-          onSelectInitialPerson={selectInitialPerson}
-        />
+        <>
+          {state.bodeguicaGroups.length > 0 && <label>Grupo de información
+            <select value={bodeguica?.id ?? ''} onChange={(event) => setBodeguicaId(event.target.value)}>
+              <option value="">Grupo habitual</option>
+              {state.bodeguicaGroups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
+            </select>
+          </label>}
+          {bodeguica ? (
+            <PinGuard {...operationalAccess}>
+              <BodeguicaInformationPage key={bodeguica.id} group={bodeguica} pin={operationalPin ?? ''} />
+            </PinGuard>
+          ) : (
+            <InformationPage
+              firestore={state.firestore}
+              entities={state.entities}
+              financialView={state.financialView}
+              selectedPerson={selectedPerson}
+              onSelectInitialPerson={selectInitialPerson}
+            />
+          )}
+        </>
       ) : screen === 'operational' ? (
-        <PinGuard
-          area="operational"
-          isUnlocked={accessSessions.operational}
-          isConfigured
-          validatePin={(pin) => new FirestoreV4OperationalFunctionsClient().verifyOperationalPin(pin)}
-          onUnlock={(pin) => {
-            setOperationalPin(pin)
-            setAccessSessions((sessions) => unlockArea(sessions, 'operational'))
-          }}
-        >
-          <OperationalPage
+        <PinGuard {...operationalAccess}>
+          {state.bodeguicaGroups.length > 0 && <label>Modalidad operativa
+            <select value={bodeguica?.id ?? ''} onChange={(event) => setBodeguicaId(event.target.value)}>
+              <option value="">Grupo habitual</option>
+              {state.bodeguicaGroups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
+            </select>
+          </label>}
+          {bodeguica ? (
+            <BodeguicaOperationalPage key={bodeguica.id} group={bodeguica} pin={operationalPin ?? ''} />
+          ) : <OperationalPage
             firestore={state.firestore}
             availableGroups={state.availableGroups}
             entities={state.entities}
@@ -183,7 +221,7 @@ export function GroupWorkspace() {
               setOperationalPin(null)
               setAccessSessions((sessions) => lockArea(sessions, 'operational'))
             }}
-          />
+          />}
         </PinGuard>
       ) : (
         <PinGuard
@@ -196,7 +234,15 @@ export function GroupWorkspace() {
             setAccessSessions((sessions) => unlockArea(sessions, 'administration'))
           }}
         >
-          <AdministrationPage
+          {state.bodeguicaGroups.length > 0 && <label>Grupo de administración
+            <select value={bodeguica?.id ?? ''} onChange={(event) => setBodeguicaId(event.target.value)}>
+              <option value="">Grupo habitual</option>
+              {state.bodeguicaGroups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
+            </select>
+          </label>}
+          {bodeguica ? (
+            <BodeguicaAdministrationPage key={bodeguica.id} group={bodeguica} pin={administrationPin ?? ''} />
+          ) : <AdministrationPage
             firestore={state.firestore}
             availableGroups={state.availableGroups}
             entities={state.entities}
@@ -210,7 +256,7 @@ export function GroupWorkspace() {
               setAdministrationPin(null)
               setAccessSessions((sessions) => lockArea(sessions, 'administration'))
             }}
-          />
+          />}
         </PinGuard>
       )}
       <footer className="app-footer" aria-label="Información del proyecto">

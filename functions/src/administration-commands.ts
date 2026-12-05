@@ -1,5 +1,5 @@
 ﻿import { createPersonWithOptionalInitialContribution, deactivatePerson, deletePerson, editPerson, reactivatePerson } from '../../src/domain/persons'
-import { assertGroupCanBeDeleted, createStandardGroup, editGroupName } from '../../src/domain/groups'
+import { assertClassicGroup, assertGroupCanBeDeleted, createStandardGroup, editGroupName } from '../../src/domain/groups'
 import { deleteContribution, editContribution, isValidHistoricalContribution } from '../../src/domain/contributions'
 import { editExpense } from '../../src/domain/expenses'
 import type { Contribution, Expense, Group, Person } from '../../src/domain/entities'
@@ -84,11 +84,13 @@ export async function executeAdministrationCommand(
 
   if (command.action === 'editGroupName') {
     const group = editGroupName(await port.listGroups(), command.groupId, value(command.payload, 'name'))
+    assertClassicGroup(group)
     await port.updateGroupName(group.id, group.name)
     return group
   }
 
   const entities = await port.readGroup(command.groupId)
+  assertClassicGroup(entities.group)
   switch (command.action) {
     case 'createPerson': {
       const created = createPersonWithOptionalInitialContribution(entities.people, entities.contributions, value(command.payload, 'request'))

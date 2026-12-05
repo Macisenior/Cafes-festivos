@@ -1,4 +1,5 @@
 import { connectFunctionsEmulator, getFunctions, httpsCallable, type Functions } from 'firebase/functions'
+import type { BodeguicaInformationState, BodeguicaOperation, BodeguicaOperationalState, BodeguicaOperationResult } from '../../domain/bodeguica'
 import type { NewContributionInput } from '../../domain/contributions'
 import type { Contribution, Expense } from '../../domain/entities'
 import type { NewExpenseInput } from '../../domain/expenses'
@@ -28,6 +29,27 @@ export class FirestoreV4OperationalFunctionsClient {
       operationalFunctions(),
       'createContributionV4',
     )({ pin, input })
+    return result.data
+  }
+
+  async readBodeguicaInformation(pin: string, groupId: string): Promise<BodeguicaInformationState> {
+    const result = await httpsCallable<{ pin: string; groupId: string; action: 'information' }, BodeguicaInformationState>(
+      operationalFunctions(), 'bodeguicaV4',
+    )({ pin, groupId, action: 'information' })
+    return result.data
+  }
+
+  async readBodeguica(pin: string, groupId: string): Promise<BodeguicaOperationalState> {
+    const result = await httpsCallable<{ pin: string; groupId: string; action: 'read' }, BodeguicaOperationalState>(
+      operationalFunctions(), 'bodeguicaV4',
+    )({ pin, groupId, action: 'read' })
+    return result.data
+  }
+
+  async executeBodeguica(pin: string, groupId: string, operation: BodeguicaOperation): Promise<BodeguicaOperationResult> {
+    const result = await httpsCallable<{ pin: string; groupId: string } & BodeguicaOperation, BodeguicaOperationResult>(
+      operationalFunctions(), 'bodeguicaV4',
+    )({ pin, groupId, ...operation })
     return result.data
   }
 

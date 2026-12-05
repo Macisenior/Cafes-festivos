@@ -3,6 +3,7 @@ import { getFirestore } from 'firebase-admin/firestore'
 import { defineSecret } from 'firebase-functions/params'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
 import { V4_FUNCTIONS_REGION } from '../../src/config/firebase-functions'
+import { assertClassicGroup } from '../../src/domain/groups'
 import type { Contribution, Expense, Person } from '../../src/domain/entities'
 import type { GroupFinancialEntities } from '../../src/domain/financial-adapter'
 import { assertAdministrationPin, AdministrationAuthorizationError, AdministrationRequestError } from './administration-commands'
@@ -68,8 +69,10 @@ async function commitInChunks<T>(items: readonly T[], apply: (batch: ReturnType<
 
 async function replaceGroup(groupId: string, entities: GroupFinancialEntities): Promise<void> {
   if (entities.group.id !== groupId) throw new V3BackupMaintenanceError('El reemplazo intenta escribir un grupo distinto al objetivo.')
-  await assertNoUnknownSubcollections(groupId)
   const reference = groupReference(groupId)
+  const current = await reference.get()
+  if (current.exists) assertClassicGroup(current.data() as GroupFinancialEntities['group'])
+  await assertNoUnknownSubcollections(groupId)
   const [people, contributions, expenses] = await Promise.all(knownSubcollections.map((name) => reference.collection(name).get()))
   const existing = [...people.docs, ...contributions.docs, ...expenses.docs]
   await commitInChunks(existing, (batch, snapshot) => batch.delete(snapshot.ref))

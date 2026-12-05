@@ -3,6 +3,14 @@ import type { GroupFinancialEntities } from './financial-adapter'
 
 export class GroupDomainError extends Error {}
 
+export function isClassicGroup(group: Pick<Group, 'mode'>): boolean {
+  return group.mode === undefined || group.mode === 'classic'
+}
+
+export function assertClassicGroup(group: Pick<Group, 'mode'>): void {
+  if (!isClassicGroup(group)) throw new GroupDomainError('Esta operación solo está disponible para grupos clásicos.')
+}
+
 export interface NewStandardGroupInput {
   id: GroupId
   name: string

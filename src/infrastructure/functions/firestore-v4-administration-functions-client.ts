@@ -1,3 +1,4 @@
+import type { BodeguicaAdministrationRequest } from '../../domain/bodeguica-administration'
 import { connectFunctionsEmulator, getFunctions, httpsCallable, type Functions } from 'firebase/functions'
 import { V4_FUNCTIONS_REGION } from '../../config/firebase-functions'
 import { getFirebaseApp } from '../firebase/firebase-client'
@@ -25,6 +26,12 @@ function administrationFunctions(): Functions {
 
 /** Cliente sin lógica de negocio: la autorización y las reglas viven en la Function. */
 export class FirestoreV4AdministrationFunctionsClient {
+  async executeBodeguicaAdministration<T>(pin: string, groupId: string, request: BodeguicaAdministrationRequest): Promise<T> {
+    const result = await httpsCallable<{ pin: string; groupId: string } & BodeguicaAdministrationRequest, T>(
+      administrationFunctions(), 'bodeguicaAdministrationV4',
+    )({ pin, groupId, ...request })
+    return result.data
+  }
   async verifyAdministrationPin(pin: string): Promise<void> {
     await httpsCallable<{ pin: string }, { verified: boolean }>(administrationFunctions(), 'verifyAdministrationPin')({ pin })
   }

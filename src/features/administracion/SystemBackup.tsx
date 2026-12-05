@@ -1,4 +1,4 @@
-﻿import { useState, type ChangeEvent } from 'react'
+import { useState, type ChangeEvent } from 'react'
 import type { Firestore } from 'firebase/firestore'
 import { FirestoreV4BackupService } from '../../infrastructure/firestore/firestore-v4-backup-service'
 import { FirestoreV4GroupReadService } from '../../infrastructure/firestore/firestore-v4-group-read-service'
@@ -16,9 +16,15 @@ export function SystemBackup({ firestore }: SystemBackupProps) {
   const [selectedFileName, setSelectedFileName] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const reader = () => new FirestoreV4BackupService(new FirestoreV4GroupReadService(firestore), {
-    replaceAll: async () => { throw new Error('La restauración requiere una Function administrativa segura.') },
-  })
+  const reader = () => {
+    const groups = new FirestoreV4GroupReadService(firestore)
+    return new FirestoreV4BackupService({
+      listAvailableGroups: () => groups.listClassicGroups(),
+      readGroup: (groupId) => groups.readGroup(groupId),
+    }, {
+      replaceAll: async () => { throw new Error('La restauración requiere una Function administrativa segura.') },
+    })
+  }
 
   async function createBackup() {
     setError(null); setMessage(null)
@@ -50,7 +56,7 @@ export function SystemBackup({ firestore }: SystemBackupProps) {
   return <section className="system-backup" aria-labelledby="system-backup-title">
     <div className="section-heading"><div><p className="eyebrow">Sistema</p><h2 id="system-backup-title">Copias y Restauración</h2></div></div>
     <div className="system-backup-grid">
-      <article><h3>📦 Crear copia de seguridad</h3><p>Descarga todos los datos de Gastos del Grupo V4.</p><button type="button" onClick={() => void createBackup()}>Crear copia</button></article>
+      <article><h3>📦 Crear copia de seguridad</h3><p>Descarga los datos de los grupos clásicos. Las copias de Bodeguica se descargan desde su administración.</p><button type="button" onClick={() => void createBackup()}>Crear copia</button></article>
       <article><h3>♻️ Restaurar copia</h3><p>Valida una copia antes de restaurarla mediante una futura Function administrativa segura.</p><div className="file-picker-wrap"><label className="file-picker">Seleccionar archivo<input type="file" accept="application/json,.json" onChange={(event) => void selectFile(event)} /></label>{selectedFileName && <span className="selected-file-name">{selectedFileName}</span>}</div></article>
     </div>
     {summary && <div className="backup-summary"><strong>Copia válida encontrada</strong><span>{summary.groups} grupos · {summary.people} personas · {summary.contributions} aportaciones · {summary.expenses} gastos</span><p>La restauración completa de V4 está pendiente de una Function administrativa segura. Esta pantalla no escribe datos.</p></div>}

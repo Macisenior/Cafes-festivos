@@ -1,5 +1,6 @@
 import { collection, doc, getDoc, getDocs, type Firestore } from 'firebase/firestore'
 import type { Contribution, Expense, Group, Person } from '../../domain/entities'
+import { assertClassicGroup, isClassicGroup } from '../../domain/groups'
 import type { GroupFinancialEntities } from '../../domain/financial-adapter'
 
 const V4_GROUPS_COLLECTION = 'grupos_v4'
@@ -23,6 +24,10 @@ export class FirestoreV4GroupReadService {
     })) as Group[]
   }
 
+  async listClassicGroups(): Promise<readonly Group[]> {
+    return (await this.listAvailableGroups()).filter(isClassicGroup)
+  }
+
   async readGroup(groupId: string): Promise<GroupFinancialEntities> {
     const groupReference = doc(this.firestore, V4_GROUPS_COLLECTION, groupId)
     const groupSnapshot = await getDoc(groupReference)
@@ -31,6 +36,9 @@ export class FirestoreV4GroupReadService {
       throw new Error(`No existe el grupo V4 ${groupId}.`)
     }
 
+    const group = { id: groupSnapshot.id, ...groupSnapshot.data() } as Group
+    assertClassicGroup(group)
+
     const [peopleSnapshot, contributionsSnapshot, expensesSnapshot] = await Promise.all([
       getDocs(collection(groupReference, 'personas')),
       getDocs(collection(groupReference, 'aportaciones')),
@@ -38,7 +46,7 @@ export class FirestoreV4GroupReadService {
     ])
 
     return {
-      group: { id: groupSnapshot.id, ...groupSnapshot.data() } as Group,
+      group,
       people: peopleSnapshot.docs.map((snapshot) => ({
         id: snapshot.id,
         ...snapshot.data(),

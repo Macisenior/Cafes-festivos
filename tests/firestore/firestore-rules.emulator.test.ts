@@ -7,7 +7,7 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing'
-import { deleteDoc, doc, getDoc, setDoc } from 'firebase/firestore'
+import { collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, setDoc } from 'firebase/firestore'
 
 const emulatorAvailable = Boolean(process.env.FIRESTORE_EMULATOR_HOST)
 const describeWithEmulator = emulatorAvailable ? describe : describe.skip
@@ -61,10 +61,64 @@ describeWithEmulator('reglas Firestore V3/V4', () => {
 
   it('permite lecturas V4 autenticadas, incluidas las sesiones anónimas actuales', async () => {
     const firestore = environment.authenticatedContext('anonymous-session', { firebase: { sign_in_provider: 'anonymous' } }).firestore()
+    await environment.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'grupos_v4', 'general'), v4Group)
+    })
     await assertSucceeds(getDoc(doc(firestore, 'grupos_v4', 'general')))
     await assertSucceeds(getDoc(doc(firestore, 'grupos_v4', 'general', 'personas', 'pepe')))
     await assertSucceeds(getDoc(doc(firestore, 'grupos_v4', 'general', 'aportaciones', 'cash-1')))
     await assertSucceeds(getDoc(doc(firestore, 'grupos_v4', 'general', 'gastos', 'expense-1')))
+  })
+
+  it('mantiene el catálogo y las consultas clásicas con modalidad explícita o heredada', async () => {
+    await environment.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore()
+      for (const [id, mode] of [['heredado', {}], ['clasico', { mode: 'classic' }], ['bodeguica', { mode: 'bodeguica' }]] as const) {
+        const group = doc(db, 'grupos_v4', id)
+        await setDoc(group, { ...v4Group, id, ...mode })
+        await setDoc(doc(group, 'personas', 'pepe'), { ...v4Person, groupId: id })
+      }
+    })
+    const db = environment.authenticatedContext('catalog-reader').firestore()
+    const catalog = await assertSucceeds(getDocs(collection(db, 'grupos_v4')))
+    expect(catalog.docs.map((group) => group.id).sort()).toEqual(['bodeguica', 'clasico', 'heredado'])
+    for (const id of ['heredado', 'clasico']) {
+      const people = collection(db, 'grupos_v4', id, 'personas')
+      expect((await assertSucceeds(getDocs(people))).size).toBe(1)
+      expect((await assertSucceeds(getDoc(doc(people, 'pepe')))).data()?.groupId).toBe(id)
+    }
+  })
+
+  it('deniega lecturas y escrituras directas de Bodeguica en ambas raíces', async () => {
+    const privatePaths = [
+      ['grupos_v4', 'bodeguica', 'personas', 'ana'],
+      ['grupos_v4', 'bodeguica', 'aportaciones', 'aporte'],
+      ['grupos_v4', 'bodeguica', 'gastos', 'gasto'],
+      ['grupos_v4', 'bodeguica', 'personas', 'ana', 'privado', 'registro'],
+      ['bodeguica_v4', 'bodeguica', 'compras', 'compra'],
+      ['bodeguica_v4', 'bodeguica', 'consumos', 'consumo'],
+    ] as const
+    await environment.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore()
+      await setDoc(doc(db, 'grupos_v4', 'bodeguica'), { ...v4Group, id: 'bodeguica', mode: 'bodeguica' })
+      for (const [root, ...segments] of privatePaths) {
+        await setDoc(doc(db, root, ...segments), { exists: true })
+      }
+    })
+    for (const context of [
+      environment.unauthenticatedContext(),
+      environment.authenticatedContext('anonymous-session', { firebase: { sign_in_provider: 'anonymous' } }),
+      environment.authenticatedContext('signed-in-session'),
+    ]) {
+      const db = context.firestore()
+      for (const [root, ...segments] of privatePaths) {
+        await assertFails(getDoc(doc(db, root, ...segments)))
+        await assertFails(getDocs(collection(db, root, ...segments.slice(0, -1))))
+        await assertFails(setDoc(doc(db, root, ...segments), { exists: false }))
+      }
+      await assertFails(getDocs(collectionGroup(db, 'personas')))
+      await assertFails(getDocs(collectionGroup(db, 'aportaciones')))
+    }
   })
 
   it('bloquea lecturas V4 sin autenticación', async () => {

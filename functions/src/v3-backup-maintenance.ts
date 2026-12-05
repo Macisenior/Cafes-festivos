@@ -1,4 +1,5 @@
 ﻿import { createHash, randomUUID } from 'node:crypto'
+import { assertClassicGroup } from '../../src/domain/groups'
 import { createGroupFinancialView, type GroupFinancialEntities } from '../../src/domain/financial-adapter'
 import {
   convertFirestoreV3GroupToV4,
@@ -186,6 +187,7 @@ function createConvertedEntities(request: V3BackupReplacementRequest, current: G
 
 export async function previewV3BackupReplacement(request: V3BackupReplacementRequest, port: Pick<V3BackupReplacementPort, 'readGroup'>): Promise<V3BackupReplacementPreview> {
   const current = await port.readGroup(request.targetGroupId)
+  assertClassicGroup(current.group)
   const before = summarizeV3Replacement(current)
   const converted = createConvertedEntities(request, current)
   return {
@@ -204,6 +206,7 @@ export async function replaceV3BackupGroup(
   port: V3BackupReplacementPort,
 ): Promise<V3BackupReplacementPreview> {
   const current = await port.readGroup(request.targetGroupId)
+  assertClassicGroup(current.group)
   const converted = createConvertedEntities(request, current)
   const before = summarizeV3Replacement(current)
   const expectedFingerprint = fingerprint(request, converted.generatedAt, converted.after)

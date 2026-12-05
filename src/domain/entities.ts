@@ -32,6 +32,8 @@ export interface SiteOption {
  */
 export interface Group {
   id: GroupId
+  /** Los registros anteriores sin modalidad son grupos clásicos. */
+  mode?: 'classic' | 'bodeguica'
   name: string
   isMainGroup: boolean
   siteOptions: readonly SiteOption[]
