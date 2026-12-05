@@ -3,9 +3,9 @@ import { calculateEqualAllocations } from '../../src/domain/financial-engine'
 import type { BodeguicaConsumption, BodeguicaPurchase } from '../../src/domain/bodeguica'
 import {
   BODEGUICA_BACKUP_FORMAT, BODEGUICA_BACKUP_VERSION,
-  type BodeguicaAudit, type BodeguicaBackup, type BodeguicaBackupData,
+  type BodeguicaAudit, type BodeguicaBackup, type BodeguicaBackupData, type BodeguicaContribution,
 } from '../../src/domain/bodeguica-administration'
-import type { Contribution, Person } from '../../src/domain/entities'
+import type { Person } from '../../src/domain/entities'
 import { add, cents, conflict, consumeLines, date, id, invalid, participantIds, record, text } from './bodeguica-validation'
 
 function canonical(value: unknown): unknown {
@@ -52,6 +52,18 @@ function hash(value: unknown): string {
   return value
 }
 
+function contribution(value: unknown, groupId: string): BodeguicaContribution {
+  const row = record(value)
+  scoped(row, groupId)
+  if (row.source !== undefined && row.source !== 'user' && row.source !== 'v3-opening') invalid('Origen de aportación desconocido.')
+  return {
+    id: id(row.id, 'La aportación'), groupId, personId: id(row.personId, 'La persona'),
+    date: row.date === null ? null : date(row.date), amountInCents: integer(row.amountInCents),
+    ...(row.source === undefined ? {} : { source: row.source }),
+    ...(row.revision === undefined ? {} : { revision: id(row.revision, 'La revisión') }),
+  }
+}
+
 function purchase(value: unknown, groupId: string): BodeguicaPurchase {
   const row = record(value)
   scoped(row, groupId)
@@ -90,6 +102,14 @@ function audit(value: unknown, groupId: string): BodeguicaAudit {
     recordedAt: timestamp(row.recordedAt), requestFingerprint: hash(row.requestFingerprint), reason: text(row.reason, 'El motivo'),
   }
   switch (row.kind) {
+    case 'contribution': {
+      const before = contribution(row.before, groupId)
+      const after = contribution(row.after, groupId)
+      if (before.id !== after.id || after.revision !== base.id || before.source !== after.source || after.date === null || after.amountInCents <= 0) {
+        invalid('Revisión de aportación incoherente.')
+      }
+      return { ...base, kind: row.kind, before, after }
+    }
     case 'purchase': {
       const before = purchase(row.before, groupId)
       const after = purchase(row.after, groupId)
@@ -111,7 +131,7 @@ function audit(value: unknown, groupId: string): BodeguicaAudit {
   }
 }
 
-export function backupCash(data: BodeguicaBackupData) {
+export function backupCash(data: Pick<BodeguicaBackupData, 'contributions' | 'purchases'>) {
   const totalContributedInCents = data.contributions.reduce((sum, row) => add(sum, row.amountInCents), 0)
   const totalPurchasedInCents = data.purchases.reduce((sum, row) => add(sum, row.originalAmountInCents), 0)
   return { totalContributedInCents, totalPurchasedInCents }
@@ -145,17 +165,10 @@ export function parseBodeguicaBackup(value: unknown, groupId: string): Bodeguica
     return { id: id(row.id, 'La persona'), groupId, name: text(row.name, 'El nombre'), phone: row.phone, isActive: row.isActive }
   }))
   const knownPeople = new Set(people.map((person) => person.id))
-  const contributions = unique(array(copy.contributions).map((value): Contribution => {
-    const row = record(value)
-    scoped(row, groupId)
-    const personId = id(row.personId, 'La persona')
-    if (!knownPeople.has(personId)) invalid('Una aportación referencia una persona inexistente.')
-    if (row.source !== undefined && row.source !== 'user' && row.source !== 'v3-opening') invalid('Origen de aportación desconocido.')
-    return {
-      id: id(row.id, 'La aportación'), groupId, personId,
-      date: row.date === null ? null : date(row.date), amountInCents: integer(row.amountInCents),
-      ...(row.source === undefined ? {} : { source: row.source }),
-    }
+  const contributions = unique(array(copy.contributions).map((value) => {
+    const entry = contribution(value, groupId)
+    if (!knownPeople.has(entry.personId)) invalid('Una aportación referencia una persona inexistente.')
+    return entry
   }))
   const purchases = unique(array(copy.purchases).map((item) => purchase(item, groupId)))
   const consumptions = unique(array(copy.consumptions).map((item) => consumption(item, groupId)))

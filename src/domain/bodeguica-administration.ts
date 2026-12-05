@@ -15,7 +15,10 @@ interface AuditBase {
   reason: string
 }
 
+export type BodeguicaContribution = Contribution & { revision?: string }
+
 export type BodeguicaAudit = AuditBase & (
+  | { kind: 'contribution'; before: BodeguicaContribution; after: BodeguicaContribution }
   | { kind: 'purchase'; before: BodeguicaPurchase; after: BodeguicaPurchase }
   | { kind: 'consumption'; before: BodeguicaConsumption; after: BodeguicaConsumption }
   | { kind: 'restore'; sourceGeneratedAt: string; beforeFingerprint: string; afterFingerprint: string }
@@ -24,7 +27,7 @@ export type BodeguicaAudit = AuditBase & (
 export interface BodeguicaBackupData {
   group: BodeguicaGroup
   people: readonly Person[]
-  contributions: readonly Contribution[]
+  contributions: readonly BodeguicaContribution[]
   purchases: readonly BodeguicaPurchase[]
   consumptions: readonly BodeguicaConsumption[]
   audit: readonly BodeguicaAudit[]
@@ -59,6 +62,7 @@ interface CorrectionInput {
 }
 
 export type BodeguicaCorrectionRequest =
+  | { action: 'correctContribution'; input: CorrectionInput & Pick<BodeguicaContribution, 'id' | 'personId' | 'amountInCents'> & { date: string } }
   | { action: 'correctPurchase'; input: CorrectionInput & Pick<BodeguicaPurchase, 'id' | 'date' | 'concept' | 'originalAmountInCents'> }
   | { action: 'correctConsumption'; input: CorrectionInput & Pick<BodeguicaConsumption, 'id' | 'date' | 'lines' | 'participantIds'> }
 

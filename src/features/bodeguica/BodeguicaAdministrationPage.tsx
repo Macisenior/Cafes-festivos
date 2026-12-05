@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { remainingPurchaseInCents, type BodeguicaConsumption, type BodeguicaPurchase } from '../../domain/bodeguica'
-import type { BodeguicaAdministrationRequest, BodeguicaAudit, BodeguicaBackup, BodeguicaBackupCounts, BodeguicaCorrectionRequest, BodeguicaPersonCandidate, BodeguicaPersonRequest, BodeguicaRestorePreview } from '../../domain/bodeguica-administration'
+import type { BodeguicaAdministrationRequest, BodeguicaAudit, BodeguicaBackup, BodeguicaBackupCounts, BodeguicaContribution, BodeguicaCorrectionRequest, BodeguicaPersonCandidate, BodeguicaPersonRequest, BodeguicaRestorePreview } from '../../domain/bodeguica-administration'
 import type { Group, Person } from '../../domain/entities'
 import { FirestoreV4AdministrationFunctionsClient } from '../../infrastructure/functions/firestore-v4-administration-functions-client'
 import { formatPdfDate, formatPdfMoney } from '../administracion/historical-pdf'
@@ -10,7 +10,7 @@ import './bodeguica-information.css'
 
 const client = new FirestoreV4AdministrationFunctionsClient()
 
-type Selection = { kind: 'purchase' | 'consumption'; id: string }
+type Selection = { kind: 'contribution' | 'purchase' | 'consumption'; id: string }
 type PreparedRestore = { backup: unknown; preview: BodeguicaRestorePreview; operationId: string }
 
 function errorText(error: unknown): string {
@@ -43,9 +43,10 @@ function EditMovement({ selection, data, busy, onSave }: {
 }) {
   const [formError, setFormError] = useState('')
   const operationId = useRef<string | null>(null)
+  const contribution = selection.kind === 'contribution' ? data.contributions.find((item) => item.id === selection.id) : undefined
   const purchase = selection.kind === 'purchase' ? data.purchases.find((item) => item.id === selection.id) : undefined
   const consumption = selection.kind === 'consumption' ? data.consumptions.find((item) => item.id === selection.id) : undefined
-  const movement = purchase ?? consumption
+  const movement = contribution ?? purchase ?? consumption
   if (!movement) return null
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -59,7 +60,11 @@ function EditMovement({ selection, data, busy, onSave }: {
         expectedRevision: movement.revision ?? null,
         id: movement.id, date: String(values.get('date')), reason: String(values.get('reason')),
       }
-      if (purchase) {
+      if (contribution) {
+        await onSave({ action: 'correctContribution', input: {
+          ...base, personId: String(values.get('personId')), amountInCents: eurosToCents(String(values.get('amount'))),
+        } })
+      } else if (purchase) {
         await onSave({ action: 'correctPurchase', input: {
           ...base, concept: String(values.get('concept')), originalAmountInCents: eurosToCents(String(values.get('amount'))),
         } })
@@ -77,8 +82,16 @@ function EditMovement({ selection, data, busy, onSave }: {
 
   return <form className="expense-form bodeguica-admin-form" onSubmit={(event) => void submit(event)}>
     <fieldset className="expense-form" disabled={busy}>
-      <legend>{purchase ? 'Corregir compra' : 'Corregir consumo'}</legend>
-      <label>Fecha<input type="date" name="date" defaultValue={movement.date} required /></label>
+      <legend>{contribution ? 'Corregir aportación' : purchase ? 'Corregir compra' : 'Corregir consumo'}</legend>
+      <label>Fecha<input type="date" name="date" defaultValue={movement.date ?? ''} required /></label>
+      {contribution && <>
+        <label>Persona<select name="personId" defaultValue={contribution.personId} required>
+          {data.people.filter((person) => person.isActive || person.id === contribution.personId).map((person) => <option key={person.id} value={person.id}>
+            {person.name}{person.isActive ? '' : ' (de baja)'}
+          </option>)}
+        </select></label>
+        <label>Importe de la aportación (€)<input name="amount" inputMode="decimal" defaultValue={euros(contribution.amountInCents)} required /></label>
+      </>}
       {purchase && <>
         <label>Concepto<input name="concept" defaultValue={purchase.concept} required /></label>
         <label>Importe de la compra (€)<input name="amount" inputMode="decimal" defaultValue={euros(purchase.originalAmountInCents)} required /></label>
@@ -106,8 +119,21 @@ function EditMovement({ selection, data, busy, onSave }: {
   </form>
 }
 
-function describeAudit(entry: BodeguicaAudit): string {
+function contributionLabel(item: BodeguicaContribution, people: readonly Person[]): string {
+  const name = people.find((person) => person.id === item.personId)?.name ?? item.personId
+  return `${name} · ${formatPdfDate(item.date)} · ${formatPdfMoney(item.amountInCents)}`
+}
+
+const auditLabels = {
+  contribution: 'Corrección de aportación',
+  purchase: 'Corrección de compra',
+  consumption: 'Corrección de consumo',
+  restore: 'Restauración',
+}
+
+function describeAudit(entry: BodeguicaAudit, people: readonly Person[]): string {
   if (entry.kind === 'restore') return 'Copia del ' + new Date(entry.sourceGeneratedAt).toLocaleString('es-ES')
+  if (entry.kind === 'contribution') return contributionLabel(entry.before, people) + ' → ' + contributionLabel(entry.after, people)
   if (entry.kind === 'purchase') {
     const label = (item: BodeguicaPurchase) => `${item.concept} · ${formatPdfDate(item.date)} · ${formatPdfMoney(item.originalAmountInCents)}`
     return `${label(entry.before)} → ${label(entry.after)}`
@@ -205,9 +231,8 @@ export function BodeguicaAdministrationPage({ group, pin }: { group: Group; pin:
     return result
   }
 
-  const selectedRevision = selection?.kind === 'purchase'
-    ? data?.purchases.find((item) => item.id === selection.id)?.revision
-    : data?.consumptions.find((item) => item.id === selection?.id)?.revision
+  const movements = { contribution: data?.contributions, purchase: data?.purchases, consumption: data?.consumptions }
+  const selectedRevision = selection && movements[selection.kind]?.find((item) => item.id === selection.id)?.revision
 
   return <section className="bodeguica-administration" aria-labelledby="bodeguica-admin-title">
     <div className="section-heading bodeguica-page-heading">
@@ -221,7 +246,12 @@ export function BodeguicaAdministrationPage({ group, pin }: { group: Group; pin:
       <BodeguicaPeople key={data.generatedAt} people={data.people} busy={busy} onListCandidates={listCandidates} onSave={savePerson} />
       <section className="bodeguica-panel bodeguica-admin-panel" aria-labelledby="bodeguica-corrections-title">
         <h3 id="bodeguica-corrections-title">Correcciones</h3>
-        <div className="bodeguica-admin-fields">
+        <div className="bodeguica-admin-fields bodeguica-correction-fields">
+          <label>Aportación<select value={selection?.kind === 'contribution' ? selection.id : ''} disabled={busy}
+            onChange={(event) => setSelection(event.target.value ? { kind: 'contribution', id: event.target.value } : null)}>
+            <option value="">Selecciona una aportación</option>
+            {data.contributions.map((item) => <option key={item.id} value={item.id}>{contributionLabel(item, data.people)}</option>)}
+          </select></label>
           <label>Compra<select value={selection?.kind === 'purchase' ? selection.id : ''} disabled={busy}
             onChange={(event) => setSelection(event.target.value ? { kind: 'purchase', id: event.target.value } : null)}>
             <option value="">Selecciona una compra</option>
@@ -261,9 +291,9 @@ export function BodeguicaAdministrationPage({ group, pin }: { group: Group; pin:
         {data.audit.length === 0 && <p>No hay correcciones ni restauraciones registradas.</p>}
         <ul className="bodeguica-records">
           {[...data.audit].sort((a, b) => b.recordedAt.localeCompare(a.recordedAt)).map((entry) => <li key={entry.id}>
-            <strong>{entry.kind === 'restore' ? 'Restauración' : entry.kind === 'purchase' ? 'Corrección de compra' : 'Corrección de consumo'}</strong>
+            <strong>{auditLabels[entry.kind]}</strong>
             <p>{entry.reason} · {new Date(entry.recordedAt).toLocaleString('es-ES')}</p>
-            <p>{describeAudit(entry)}</p>
+            <p>{describeAudit(entry, data.people)}</p>
             <details><summary>Detalle de auditoría</summary>
               <p>Usuario: {entry.actorUid}</p>
               {entry.kind !== 'restore' && <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{JSON.stringify({ anterior: entry.before, posterior: entry.after }, null, 2)}</pre>}

@@ -9,9 +9,9 @@ import {
 } from '../../src/domain/bodeguica'
 import {
   BODEGUICA_AUDIT_COLLECTION, BODEGUICA_CHECKPOINT_COLLECTION,
-  type BodeguicaAudit, type BodeguicaBackup, type BodeguicaBackupData,
+  type BodeguicaAudit, type BodeguicaBackup, type BodeguicaBackupData, type BodeguicaContribution,
 } from '../../src/domain/bodeguica-administration'
-import type { Contribution, Person } from '../../src/domain/entities'
+import type { Person } from '../../src/domain/entities'
 import { calculateEqualAllocations } from '../../src/domain/financial-engine'
 import { assertAdministrationPin, AdministrationAuthorizationError, AdministrationRequestError } from './administration-commands'
 import { backupCash, backupCounts, exportBodeguicaBackup, fingerprint, parseBodeguicaBackup } from './bodeguica-backup'
@@ -58,7 +58,7 @@ async function capture(transaction: Transaction, { group, root, metadata }: Scop
   return {
     group: metadata,
     people: sortedRows<Person>(people, group.id),
-    contributions: sortedRows<Contribution>(contributions, group.id),
+    contributions: sortedRows<BodeguicaContribution>(contributions, group.id),
     purchases: sortedRows<BodeguicaPurchase>(purchases, group.id),
     consumptions: sortedRows<BodeguicaConsumption>(consumptions, group.id),
     audit: sortedRows<BodeguicaAudit>(audit, group.id),
@@ -75,6 +75,68 @@ function replay(existing: BodeguicaAudit, requestFingerprint: string): Bodeguica
     throw new HttpsError('already-exists', 'El identificador ya corresponde a otra operación.')
   }
   return existing
+}
+
+function assertHistoricalCash(
+  contributions: readonly BodeguicaContribution[], purchases: readonly BodeguicaPurchase[],
+): void {
+  // Movements have dates but no times. An undated opening precedes the dated ledger.
+  const dailyChanges = new Map<string, number>()
+  for (const contribution of contributions) {
+    const day = contribution.date ?? ''
+    dailyChanges.set(day, add(dailyChanges.get(day) ?? 0, contribution.amountInCents))
+  }
+  for (const purchase of purchases) {
+    dailyChanges.set(purchase.date, add(dailyChanges.get(purchase.date) ?? 0, -purchase.originalAmountInCents))
+  }
+  let balance = 0
+  for (const day of [...dailyChanges.keys()].sort()) {
+    balance = add(balance, dailyChanges.get(day) ?? 0)
+    if (balance < 0) {
+      conflict(day ? `La corrección dejaría la caja en negativo al cierre del ${day}.`
+        : 'La corrección dejaría la caja inicial en negativo.')
+    }
+  }
+}
+
+async function correctContribution(transaction: Transaction, scope: Scope, input: Record<string, unknown>, actorUid: string) {
+  const operationId = id(input.operationId, 'La corrección')
+  const targetId = id(input.id, 'La aportación')
+  const change = {
+    personId: id(input.personId, 'La persona'), date: date(input.date), amountInCents: cents(input.amountInCents),
+  }
+  const reason = text(input.reason, 'El motivo')
+  const requestFingerprint = fingerprint({ kind: 'contribution', targetId, change, reason, expected: input.expectedRevision })
+  const log = auditRef(scope.root, operationId)
+  const existing = (await transaction.get(log)).data() as BodeguicaAudit | undefined
+  if (existing) return replay(existing, requestFingerprint)
+
+  const [contributionDocs, purchaseDocs, participant] = await Promise.all([
+    transaction.get(scope.group.collection('aportaciones')),
+    transaction.get(scope.root.collection(BODEGUICA_PURCHASES_COLLECTION)),
+    transaction.get(scope.group.collection('personas').doc(change.personId)),
+  ])
+  const contributions = sortedRows<BodeguicaContribution>(contributionDocs, scope.group.id)
+  const before = contributions.find((item) => item.id === targetId)
+  if (!before) conflict('La aportación no existe en esta Bodeguica.')
+  expectedRevision(input, before)
+  const person = participant.data() as Person | undefined
+  if (!person || person.id !== change.personId || person.groupId !== scope.group.id || (!person.isActive && before.personId !== person.id)) {
+    conflict('La nueva persona debe estar activa y pertenecer a Bodeguica.')
+  }
+
+  const after = { ...before, ...change, revision: operationId }
+  const corrected = contributions.map((item) => item.id === targetId ? after : item)
+  const purchases = sortedRows<BodeguicaPurchase>(purchaseDocs, scope.group.id)
+  assertHistoricalCash(corrected, purchases)
+  const audit: BodeguicaAudit = {
+    kind: 'contribution', id: operationId, groupId: scope.group.id, reason, actorUid,
+    recordedAt: new Date().toISOString(), requestFingerprint, before, after,
+  }
+  transaction.set(scope.group.collection('aportaciones').doc(targetId), after)
+  transaction.set(scope.root, backupCash({ contributions: corrected, purchases }))
+  transaction.create(log, audit)
+  return audit
 }
 
 async function correctPurchase(transaction: Transaction, scope: Scope, input: Record<string, unknown>, actorUid: string) {
@@ -258,6 +320,7 @@ export const bodeguicaAdministrationV4 = onCall({ region: V4_FUNCTIONS_REGION, s
         case 'editPerson':
         case 'deactivatePerson':
         case 'reactivatePerson': return manageBodeguicaPerson(transaction, group, command.action, command.input)
+        case 'correctContribution': return correctContribution(transaction, scope, record(command.input), actorUid)
         case 'correctPurchase': return correctPurchase(transaction, scope, record(command.input), actorUid)
         case 'correctConsumption': return correctConsumption(transaction, scope, record(command.input), actorUid)
         case 'export': return parseBodeguicaBackup(exportBodeguicaBackup(await capture(transaction, scope)), groupId)

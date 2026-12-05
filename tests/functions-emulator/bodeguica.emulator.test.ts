@@ -377,6 +377,81 @@ describeWithEmulator('Fase 1 de Bodeguica en el emulador', () => {
     expect(activeAgain).toMatchObject({ contributions: before.contributions, purchases: before.purchases, consumptions: before.consumptions })
   })
 
+  it('solo corrige aportaciones con PIN administrativo y conserva los valores y la revisión en las copias', async () => {
+    const id = 'bodeguica-aportacion-corregida'
+    const { admin, operation } = await seedAdministrationGroup(id)
+    const endpoint = httpsCallable(functions, 'bodeguicaAdministrationV4')
+    const before = await admin<BodeguicaBackup>('export')
+    const classicReader = new FirestoreV4GroupReadService(firestore)
+    const classicBefore = await classicReader.readGroup(classicId)
+    const input = {
+      id: 'aporte', operationId: 'revision-aporte', expectedRevision: null, reason: 'Ingreso atribuido a otra persona',
+      personId: 'bea', date: '2026-08-09', amountInCents: 14000,
+    }
+    const request = { groupId: id, action: 'correctContribution', input }
+    await expect(endpoint(request)).rejects.toMatchObject({ code: 'functions/permission-denied' })
+    await expect(endpoint({ ...request, pin: operationalPin })).rejects.toMatchObject({ code: 'functions/permission-denied' })
+    await expect(endpoint({ ...request, pin: administrationPin, groupId: classicId })).rejects.toMatchObject({ code: 'functions/failed-precondition' })
+    await expect(admin('correctContribution', { input: { ...input, reason: ' ' } })).rejects.toMatchObject({ code: 'functions/invalid-argument' })
+    await expect(admin('correctContribution', { input: { ...input, personId: 'inactiva' } })).rejects.toMatchObject({ code: 'functions/failed-precondition' })
+    await expect(admin('correctContribution', { input: { ...input, personId: 'ausente' } })).rejects.toMatchObject({ code: 'functions/failed-precondition' })
+
+    const changed = await admin<BodeguicaAudit>('correctContribution', { input })
+    expect(changed).toMatchObject({
+      kind: 'contribution', reason: input.reason, actorUid: getAuth(app).currentUser?.uid,
+      before: { id: 'aporte', personId: 'ana', date, amountInCents: 15000 },
+      after: { id: 'aporte', personId: 'bea', date: input.date, amountInCents: 14000, revision: input.operationId },
+    })
+    await expect(admin('correctContribution', { input })).resolves.toEqual(changed)
+    await expect(admin('correctContribution', { input: { ...input, amountInCents: 14500 } })).rejects.toMatchObject({ code: 'functions/already-exists' })
+    await expect(admin('correctContribution', { input: { ...input, operationId: 'obsoleta' } })).rejects.toMatchObject({ code: 'functions/failed-precondition' })
+
+    const corrected = await admin<BodeguicaBackup>('export')
+    expect(corrected.audit).toEqual([changed])
+    expect(corrected.contributions).toEqual([expect.objectContaining({ id: 'aporte', personId: 'bea', revision: input.operationId })])
+    expect(corrected.purchases).toEqual(before.purchases)
+    expect(corrected.consumptions).toEqual(before.consumptions)
+    expect(createBodeguicaSummary(corrected)).toMatchObject({
+      cashInCents: 1000, reconciled: true, balances: expect.arrayContaining([
+        expect.objectContaining({ id: 'ana', balanceInCents: -4000 }),
+        expect.objectContaining({ id: 'bea', balanceInCents: 10000 }),
+      ]),
+    })
+    expect(createBodeguicaStatement(corrected, 'bea', { from: '', to: '' })).toMatchObject({
+      closingInCents: 10000, entries: [expect.objectContaining({ date: input.date, amountInCents: 14000 }), expect.objectContaining({ amountInCents: -4000 })],
+    })
+    await expect(operation('read')).resolves.toMatchObject({ data: { cashInCents: 1000 } })
+    const preview = await admin<BodeguicaRestorePreview>('previewRestore', { backup: corrected })
+    expect(preview.after.cashInCents).toBe(1000)
+    await admin('restore', { backup: corrected, token: preview.token, operationId: 'restaurar-aporte-corregido' })
+    expect((await admin<BodeguicaBackup>('export')).contributions).toEqual(corrected.contributions)
+    expect(await classicReader.readGroup(classicId)).toEqual(classicBefore)
+  })
+
+  it('rechaza una caja negativa en una fecha anterior aunque sobre dinero al final', async () => {
+    const id = 'bodeguica-caja-historica'
+    const { admin, operation } = await seedAdministrationGroup(id)
+    await operation('contribute', { id: 'aporte-posterior', personId: 'bea', date: '2026-08-12', amountInCents: 20000 })
+    const before = await admin<BodeguicaBackup>('export')
+    const input = {
+      id: 'aporte', operationId: 'revision-caja', expectedRevision: null, reason: 'Rectificar justificante',
+      personId: 'ana', date, amountInCents: 12500,
+    }
+    for (const change of [{}, { date: '2026-08-11', amountInCents: 15000 }]) {
+      await expect(admin('correctContribution', { input: { ...input, ...change } })).rejects.toMatchObject({
+        code: 'functions/failed-precondition', message: expect.stringContaining(date),
+      })
+    }
+    await expect(admin('correctContribution', { input: { ...input, amountInCents: 0 } })).rejects.toMatchObject({ code: 'functions/invalid-argument' })
+    const unchanged = await admin<BodeguicaBackup>('export')
+    expect(unchanged).toEqual({ ...before, generatedAt: unchanged.generatedAt })
+    await expect(operation('read')).resolves.toMatchObject({ data: { cashInCents: 22000 } })
+
+    // Closing a day at exactly zero is valid, including payments and income on the same date.
+    await expect(admin('correctContribution', { input: { ...input, amountInCents: 13000 } })).resolves.toMatchObject({ kind: 'contribution' })
+    await expect(operation('read')).resolves.toMatchObject({ data: { cashInCents: 20000 } })
+  })
+
   it('corrige compras y consumos con auditoría y conserva las invariantes y las revisiones', async () => {
     const id = 'bodeguica-correcciones'
     const { admin, operation } = await seedAdministrationGroup(id)
