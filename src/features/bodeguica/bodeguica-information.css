@@ -595,3 +595,121 @@
 .bodeguica-administration button {
   white-space: normal;
 }
+
+.bodeguica-administration {
+  display: grid;
+  gap: 1rem;
+  color: #203d35;
+}
+
+.bodeguica-administration .bodeguica-admin-panel {
+  display: grid;
+  gap: 0.8rem;
+  min-width: 0;
+  padding: clamp(0.9rem, 3vw, 1.3rem);
+  border: 1px solid #d5e5dd;
+  border-radius: 1rem;
+  background: #fff;
+}
+
+.bodeguica-admin-panel h3,
+.bodeguica-admin-panel h4,
+.bodeguica-admin-panel p {
+  margin: 0;
+}
+
+.bodeguica-admin-panel .bodeguica-panel-heading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+}
+
+.bodeguica-admin-panel .bodeguica-panel-heading p,
+.bodeguica-admin-identity span {
+  color: #4a6d60;
+  font-size: 0.87rem;
+}
+
+.bodeguica-admin-actions,
+.bodeguica-admin-person {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.bodeguica-admin-person {
+  justify-content: space-between;
+}
+
+.bodeguica-admin-identity {
+  display: grid;
+  min-width: 0;
+  gap: 0.18rem;
+}
+
+.bodeguica-administration button {
+  min-height: 2.75rem;
+}
+
+.bodeguica-admin-primary {
+  border: 1px solid #126556;
+  border-radius: 0.65rem;
+  background: #126556;
+  color: #fff;
+  padding: 0.5rem 0.8rem;
+  font: inherit;
+  font-weight: 700;
+}
+
+.bodeguica-admin-primary:disabled {
+  opacity: 0.65;
+}
+
+.bodeguica-admin-form,
+.bodeguica-admin-fields {
+  display: grid;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.bodeguica-admin-form {
+  margin: 0;
+  padding: 0.8rem;
+  border: 1px solid #d8e8df;
+  border-radius: 0.8rem;
+  background: #f3faf6;
+}
+
+.bodeguica-admin-people .bodeguica-admin-form {
+  margin-top: 0.7rem;
+}
+
+.bodeguica-admin-fields label {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+  font-weight: 650;
+}
+
+.bodeguica-admin-fields :is(input, select) {
+  width: 100%;
+  min-height: 2.75rem;
+  color: #203d35;
+  background: #fff;
+  border: 1px solid #c8dcd3;
+  border-radius: 0.55rem;
+  padding: 0.5rem;
+  font: inherit;
+}
+
+.bodeguica-administration :focus-visible {
+  outline: 2px solid #168264;
+  outline-offset: 3px;
+}
+
+@media (min-width: 38rem) {
+  .bodeguica-admin-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

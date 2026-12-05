@@ -14,7 +14,7 @@ import { FirestoreV4GlobalWalletReadService } from '../../src/infrastructure/fir
 import { FirestoreV4GroupReadService } from '../../src/infrastructure/firestore/firestore-v4-group-read-service'
 
 import { BODEGUICA_CHECKPOINT_COLLECTION, type BodeguicaAudit, type BodeguicaBackup, type BodeguicaRestorePreview } from '../../src/domain/bodeguica-administration'
-import { createBodeguicaSummary } from '../../src/domain/bodeguica-report'
+import { createBodeguicaStatement, createBodeguicaSummary } from '../../src/domain/bodeguica-report'
 
 const projectId = 'demo-no-project'
 const groupId = 'bodeguica-ficticia'
@@ -296,6 +296,86 @@ describeWithEmulator('Fase 1 de Bodeguica en el emulador', () => {
     })
     return { operation, admin }
   }
+
+  it('limita el catálogo y las altas al PIN administrativo, sin copiar datos financieros ni modificar el origen', async () => {
+    const target = 'bodeguica-altas'
+    await seedOperationalGroup(target)
+    const endpoint = httpsCallable(functions, 'bodeguicaAdministrationV4')
+    const reader = new FirestoreV4GroupReadService(firestore)
+    const classicBefore = await reader.readGroup(classicId)
+    const input = { sourceGroupId: classicId, personId }
+    const add = { groupId: target, action: 'addExistingPerson', input }
+    await expect(endpoint(add)).rejects.toMatchObject({ code: 'functions/permission-denied' })
+    await expect(endpoint({ ...add, pin: operationalPin })).rejects.toMatchObject({ code: 'functions/permission-denied' })
+    const list = { groupId: target, action: 'listPersonCandidates' }
+    await expect(endpoint(list)).rejects.toMatchObject({ code: 'functions/permission-denied' })
+    await expect(endpoint({ ...list, pin: administrationPin, groupId: classicId })).rejects.toMatchObject({ code: 'functions/failed-precondition' })
+    await expect(endpoint({ ...add, pin: administrationPin, input: { ...input, sourceGroupId: groupId, personId: 'no-pertenece-al-destino' } }))
+      .rejects.toMatchObject({ code: 'functions/invalid-argument' })
+
+    const sourceId = 'carmen'
+    await rules.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore()
+      await setDoc(doc(db, 'grupos_v4', classicId, 'personas', sourceId), {
+        id: sourceId, groupId: classicId, name: 'Carmen ficticia', phone: '123', isActive: true,
+      })
+      await setDoc(doc(db, 'grupos_v4', classicId, 'aportaciones', 'aporte-carmen'), {
+        ...advance, id: 'aporte-carmen', groupId: classicId, personId: sourceId,
+      })
+    })
+    const originWithCandidate = await reader.readGroup(classicId)
+    const candidates = await endpoint({ ...list, pin: administrationPin })
+    expect(candidates.data).toContainEqual({ sourceGroupId: classicId, sourceGroupName: classicBefore.group.name, personId: sourceId, name: 'Carmen ficticia' })
+    expect(candidates.data).not.toContainEqual(expect.objectContaining({ personId }))
+    const candidate = { ...add, pin: administrationPin, input: { ...input, personId: sourceId } }
+    await expect(endpoint(candidate)).resolves.toMatchObject({
+      data: { id: sourceId, groupId: target, name: 'Carmen ficticia', phone: '123', isActive: true },
+    })
+    await expect(endpoint(candidate)).rejects.toMatchObject({ code: 'functions/already-exists' })
+    const remaining = await endpoint({ ...list, pin: administrationPin })
+    expect(remaining.data).not.toContainEqual(expect.objectContaining({ personId: sourceId }))
+    const created = { groupId: target, pin: administrationPin, action: 'createPerson', input: { personId: 'nueva', name: '  Nueva  ', phone: '' } }
+    await expect(endpoint(created)).resolves.toMatchObject({ data: { id: 'nueva', groupId: target, name: 'Nueva', isActive: true } })
+    await expect(endpoint({ ...created, groupId: classicId })).rejects.toMatchObject({ code: 'functions/failed-precondition' })
+    await expect(endpoint({ ...created, input: { ...created.input, personId: 'sin-nombre', name: ' ' } })).rejects.toMatchObject({ code: 'functions/invalid-argument' })
+    const snapshot = (await endpoint({ groupId: target, pin: administrationPin, action: 'export' })).data as BodeguicaBackup
+    expect(snapshot.contributions).toEqual([])
+    expect(createBodeguicaSummary(snapshot).balances).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: sourceId, balanceInCents: 0 }), expect.objectContaining({ id: 'nueva', balanceInCents: 0 }),
+    ]))
+    expect(await reader.readGroup(classicId)).toEqual(originWithCandidate)
+    await expect(getDoc(doc(firestore, 'grupos_v4', target, 'personas', sourceId))).rejects.toMatchObject({ code: 'permission-denied' })
+    await expect(setDoc(doc(firestore, 'grupos_v4', target, 'personas', sourceId), person)).rejects.toMatchObject({ code: 'permission-denied' })
+  })
+
+  it('edita, desactiva y reactiva conservando el saldo, las asignaciones y el extracto', async () => {
+    const id = 'bodeguica-gestion-personas'
+    const { admin, operation } = await seedAdministrationGroup(id)
+    const before = await admin<BodeguicaBackup>('export')
+    const statement = (snapshot: BodeguicaBackup) => createBodeguicaStatement(snapshot, personId, { from: '', to: '' })
+    await expect(admin('editPerson', { input: { personId, name: 'Ana renovada', phone: ' 456 ' } }))
+      .resolves.toMatchObject({ id: personId, groupId: id, name: 'Ana renovada', phone: '456', isActive: true })
+    await expect(admin('deactivatePerson', { input: { personId } })).resolves.toMatchObject({ isActive: false })
+    const inactive = await admin<BodeguicaBackup>('export')
+    expect(inactive.contributions).toEqual(before.contributions)
+    expect(inactive.purchases).toEqual(before.purchases)
+    expect(inactive.consumptions).toEqual(before.consumptions)
+    expect(statement(inactive)).toEqual(statement(before))
+    expect(createBodeguicaSummary(inactive).balances).toContainEqual(expect.objectContaining({
+      id: personId, name: 'Ana renovada', isActive: false, balanceInCents: 11000,
+    }))
+    expect((await operation('read')).data).toMatchObject({ people: expect.not.arrayContaining([expect.objectContaining({ id: personId })]) })
+    await expect(operation('contribute', { id: 'intento-inactiva', date, personId, amountInCents: 100 })).rejects.toMatchObject({ code: 'functions/invalid-argument' })
+    await expect(operation('consume', {
+      id: 'intento-inactiva', date, participantIds: [personId], lines: [{ purchaseId: 'pan', amountInCents: 1 }],
+    })).rejects.toMatchObject({ code: 'functions/failed-precondition' })
+    await expect(admin('reactivatePerson', { input: { personId } })).resolves.toMatchObject({ id: personId, isActive: true })
+    await expect(admin('editPerson', { input: { personId: 'ausente', name: 'No existe', phone: '' } })).rejects.toMatchObject({ code: 'functions/not-found' })
+    expect((await operation('read')).data).toMatchObject({ people: expect.arrayContaining([expect.objectContaining({ id: personId })]) })
+    const activeAgain = await admin<BodeguicaBackup>('export')
+    expect(statement(activeAgain)).toEqual(statement(before))
+    expect(activeAgain).toMatchObject({ contributions: before.contributions, purchases: before.purchases, consumptions: before.consumptions })
+  })
 
   it('corrige compras y consumos con auditoría y conserva las invariantes y las revisiones', async () => {
     const id = 'bodeguica-correcciones'

@@ -15,6 +15,7 @@ import type { Contribution, Person } from '../../src/domain/entities'
 import { calculateEqualAllocations } from '../../src/domain/financial-engine'
 import { assertAdministrationPin, AdministrationAuthorizationError, AdministrationRequestError } from './administration-commands'
 import { backupCash, backupCounts, exportBodeguicaBackup, fingerprint, parseBodeguicaBackup } from './bodeguica-backup'
+import { listPersonCandidates, manageBodeguicaPerson } from './bodeguica-people'
 import { cashTotals } from './bodeguica-functions'
 import { add, cents, conflict, consumeLines, date, id, invalid, participantIds, record, text } from './bodeguica-validation'
 
@@ -245,12 +246,18 @@ export const bodeguicaAdministrationV4 = onCall({ region: V4_FUNCTIONS_REGION, s
     const groupId = id(command.groupId, 'El grupo')
     const group = firestore.collection('grupos_v4').doc(groupId)
     const root = firestore.collection(BODEGUICA_COLLECTION).doc(groupId)
-    const readOnly = command.action === 'export' || command.action === 'previewRestore' || command.action === 'checkpoint'
+    const readOnly = command.action === 'export' || command.action === 'previewRestore' || command.action === 'checkpoint' || command.action === 'listPersonCandidates'
     return await firestore.runTransaction(async (transaction) => {
       const current = (await transaction.get(group)).data() as BodeguicaGroup | undefined
       if (!current || current.id !== groupId || current.mode !== 'bodeguica') conflict('La operación requiere un grupo Bodeguica.')
       const scope = { group, root, metadata: current }
       switch (command.action) {
+        case 'listPersonCandidates': return listPersonCandidates(transaction, group)
+        case 'createPerson':
+        case 'addExistingPerson':
+        case 'editPerson':
+        case 'deactivatePerson':
+        case 'reactivatePerson': return manageBodeguicaPerson(transaction, group, command.action, command.input)
         case 'correctPurchase': return correctPurchase(transaction, scope, record(command.input), actorUid)
         case 'correctConsumption': return correctConsumption(transaction, scope, record(command.input), actorUid)
         case 'export': return parseBodeguicaBackup(exportBodeguicaBackup(await capture(transaction, scope)), groupId)

@@ -260,7 +260,7 @@ export function GroupWorkspace() {
         </PinGuard>
       )}
       <footer className="app-footer" aria-label="Información del proyecto">
-        <p className="app-footer-project"><strong>Proyecto Gastos del Grupo</strong><span>Versión 4.0</span></p>
+        <p className="app-footer-project"><strong>Proyecto Gastos del Grupo</strong><span>Versión 4.1</span></p>
         <p>Creado por José Luis Izquierdo <span aria-hidden="true">·</span> Desarrollado junto a ChatGPT (OpenAI)</p>
       </footer>
     </main>

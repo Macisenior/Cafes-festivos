@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { remainingPurchaseInCents, type BodeguicaConsumption, type BodeguicaPurchase } from '../../domain/bodeguica'
-import type { BodeguicaAdministrationRequest, BodeguicaAudit, BodeguicaBackup, BodeguicaBackupCounts, BodeguicaCorrectionRequest, BodeguicaRestorePreview } from '../../domain/bodeguica-administration'
-import type { Group } from '../../domain/entities'
+import type { BodeguicaAdministrationRequest, BodeguicaAudit, BodeguicaBackup, BodeguicaBackupCounts, BodeguicaCorrectionRequest, BodeguicaPersonCandidate, BodeguicaPersonRequest, BodeguicaRestorePreview } from '../../domain/bodeguica-administration'
+import type { Group, Person } from '../../domain/entities'
 import { FirestoreV4AdministrationFunctionsClient } from '../../infrastructure/functions/firestore-v4-administration-functions-client'
 import { formatPdfDate, formatPdfMoney } from '../administracion/historical-pdf'
 import { eurosToCents } from '../aportaciones/cash-contribution-request'
+import { BodeguicaPeople } from './BodeguicaPeople'
 import './bodeguica-information.css'
 
 const client = new FirestoreV4AdministrationFunctionsClient()
@@ -74,7 +75,7 @@ function EditMovement({ selection, data, busy, onSave }: {
     }
   }
 
-  return <form className="expense-form" onSubmit={(event) => void submit(event)}>
+  return <form className="expense-form bodeguica-admin-form" onSubmit={(event) => void submit(event)}>
     <fieldset className="expense-form" disabled={busy}>
       <legend>{purchase ? 'Corregir compra' : 'Corregir consumo'}</legend>
       <label>Fecha<input type="date" name="date" defaultValue={movement.date} required /></label>
@@ -99,7 +100,7 @@ function EditMovement({ selection, data, busy, onSave }: {
         </fieldset>
       </>}
       <label>Motivo de la corrección<input name="reason" required /></label>
-      <button type="submit">Guardar corrección</button>
+      <button type="submit" className="bodeguica-admin-primary">Guardar corrección</button>
     </fieldset>
     {formError && <p className="form-error" role="alert">{formError}</p>}
   </form>
@@ -134,12 +135,13 @@ export function BodeguicaAdministrationPage({ group, pin }: { group: Group; pin:
   }, [group.id, pin])
 
   async function action(run: () => Promise<void>) {
-    if (locked.current) return
+    if (locked.current) return false
     locked.current = true
     setBusy(true)
     setError('')
     setMessage('')
-    try { await run() } catch (reason) { setError(errorText(reason)) }
+    try { await run(); return true }
+    catch (reason) { setError(errorText(reason)); return false }
     finally { locked.current = false; setBusy(false) }
   }
 
@@ -152,8 +154,8 @@ export function BodeguicaAdministrationPage({ group, pin }: { group: Group; pin:
     catch (reason) { setError(`No se ha podido actualizar la vista: ${errorText(reason)}`) }
   }
 
-  function correct(request: BodeguicaCorrectionRequest) {
-    return action(async () => {
+  async function correct(request: BodeguicaCorrectionRequest) {
+    await action(async () => {
       await execute<BodeguicaAudit>(request)
       setSelection(null)
       setPrepared(null)
@@ -183,21 +185,43 @@ export function BodeguicaAdministrationPage({ group, pin }: { group: Group; pin:
     })
   }
 
+  function savePerson(request: BodeguicaPersonRequest) {
+    return action(async () => {
+      const updated = await execute<Person>(request)
+      setData((current) => current && {
+        ...current,
+        people: [...current.people.filter(({ id }) => id !== updated.id), updated],
+      })
+      setPrepared(null)
+      setMessage(request.action === 'deactivatePerson' ? 'Baja registrada. Se conservan el saldo y el historial.'
+        : request.action === 'reactivatePerson' ? 'Participante reactivado.'
+        : request.action === 'editPerson' ? 'Datos actualizados.' : 'Participante añadido a Bodeguica.')
+    })
+  }
+
+  async function listCandidates() {
+    let result: readonly BodeguicaPersonCandidate[] = []
+    await action(async () => { result = await execute<BodeguicaPersonCandidate[]>({ action: 'listPersonCandidates' }) })
+    return result
+  }
+
   const selectedRevision = selection?.kind === 'purchase'
     ? data?.purchases.find((item) => item.id === selection.id)?.revision
     : data?.consumptions.find((item) => item.id === selection?.id)?.revision
 
-  return <section className="expense-section bodeguica-administration" aria-labelledby="bodeguica-admin-title">
-    <div className="section-heading">
-      <h2 id="bodeguica-admin-title">{group.name} · Administración</h2>
-      <button type="button" disabled={busy} onClick={() => void action(reload)}>Actualizar datos</button>
+  return <section className="bodeguica-administration" aria-labelledby="bodeguica-admin-title">
+    <div className="section-heading bodeguica-page-heading">
+      <div><p className="bodeguica-context">Administración</p><h2 id="bodeguica-admin-title">{group.name}</h2></div>
+      <button type="button" className="bodeguica-secondary-button" disabled={busy} onClick={() => void action(reload)}>Actualizar datos</button>
     </div>
+    {busy && !data && <p role="status">Cargando la administración de Bodeguica…</p>}
     {error && <p className="form-error" role="alert">{error}</p>}
     {message && <p className="operation-message" role="status">{message}</p>}
     {data && <>
-      <section aria-labelledby="bodeguica-corrections-title">
+      <BodeguicaPeople key={data.generatedAt} people={data.people} busy={busy} onListCandidates={listCandidates} onSave={savePerson} />
+      <section className="bodeguica-panel bodeguica-admin-panel" aria-labelledby="bodeguica-corrections-title">
         <h3 id="bodeguica-corrections-title">Correcciones</h3>
-        <div className="history-filters">
+        <div className="bodeguica-admin-fields">
           <label>Compra<select value={selection?.kind === 'purchase' ? selection.id : ''} disabled={busy}
             onChange={(event) => setSelection(event.target.value ? { kind: 'purchase', id: event.target.value } : null)}>
             <option value="">Selecciona una compra</option>
@@ -214,25 +238,25 @@ export function BodeguicaAdministrationPage({ group, pin }: { group: Group; pin:
         {selection && <EditMovement key={selection.kind + selection.id + (selectedRevision ?? '')} selection={selection} data={data} busy={busy} onSave={correct} />}
       </section>
 
-      <section aria-labelledby="bodeguica-backup-title">
+      <section className="bodeguica-panel bodeguica-admin-panel" aria-labelledby="bodeguica-backup-title">
         <h3 id="bodeguica-backup-title">Copia y restauración de este grupo</h3>
-        <div className="history-filters">
-          <button type="button" disabled={busy} onClick={() => void action(async () => download(await execute<BodeguicaBackup>({ action: 'export' })))}>Descargar copia</button>
+        <div className="bodeguica-admin-actions">
+          <button type="button" className="bodeguica-secondary-button" disabled={busy} onClick={() => void action(async () => download(await execute<BodeguicaBackup>({ action: 'export' })))}>Descargar copia</button>
           <label>Archivo de copia<input type="file" accept=".json,application/json" disabled={busy} onChange={(event) => {
             const file = event.target.files?.[0]
             event.target.value = ''
             if (file) void previewFile(file)
           }} /></label>
         </div>
-        {prepared && <div>
+        {prepared && <div className="bodeguica-admin-form">
           <p>La restauración reemplaza los datos de {group.name}. Se guardará una copia previa y se conservará la auditoría.</p>
           <ul><RestoreSummary label="Estado actual" data={prepared.preview.before} /><RestoreSummary label="Estado de la copia" data={prepared.preview.after} /></ul>
-          <button type="button" disabled={busy} onClick={() => void restore()}>Confirmar restauración de {group.name}</button>{' '}
-          <button type="button" disabled={busy} onClick={() => setPrepared(null)}>Cancelar</button>
+          <div className="bodeguica-admin-actions"><button type="button" className="bodeguica-admin-primary" disabled={busy} onClick={() => void restore()}>Confirmar restauración de {group.name}</button>{' '}
+          <button type="button" className="bodeguica-secondary-button" disabled={busy} onClick={() => setPrepared(null)}>Cancelar</button></div>
         </div>}
       </section>
 
-      <section aria-labelledby="bodeguica-audit-title">
+      <section className="bodeguica-panel bodeguica-admin-panel" aria-labelledby="bodeguica-audit-title">
         <h3 id="bodeguica-audit-title">Auditoría</h3>
         {data.audit.length === 0 && <p>No hay correcciones ni restauraciones registradas.</p>}
         <ul className="bodeguica-records">

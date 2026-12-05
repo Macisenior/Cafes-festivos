@@ -62,7 +62,21 @@ export type BodeguicaCorrectionRequest =
   | { action: 'correctPurchase'; input: CorrectionInput & Pick<BodeguicaPurchase, 'id' | 'date' | 'concept' | 'originalAmountInCents'> }
   | { action: 'correctConsumption'; input: CorrectionInput & Pick<BodeguicaConsumption, 'id' | 'date' | 'lines' | 'participantIds'> }
 
+export interface BodeguicaPersonCandidate {
+  sourceGroupId: string
+  sourceGroupName: string
+  personId: string
+  name: string
+}
+
+export type BodeguicaPersonRequest =
+  | { action: 'createPerson' | 'editPerson'; input: { personId: string; name: string; phone: string } }
+  | { action: 'addExistingPerson'; input: { sourceGroupId: string; personId: string } }
+  | { action: 'deactivatePerson' | 'reactivatePerson'; input: { personId: string } }
+
 export type BodeguicaAdministrationRequest =
+  | BodeguicaPersonRequest
+  | { action: 'listPersonCandidates' }
   | BodeguicaCorrectionRequest
   | { action: 'export' }
   | { action: 'previewRestore'; backup: unknown }
