@@ -719,3 +719,19 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+.bodeguica-disclosure > summary {
+  cursor: pointer;
+  padding: 0.3rem 0;
+  overflow-wrap: anywhere;
+}
+.bodeguica-disclosure > summary small {
+  display: block;
+  margin: 0.25rem 0 0 1rem;
+  color: #42685b;
+}
+.bodeguica-disclosure-content {
+  display: grid;
+  gap: 0.7rem;
+  margin-top: 0.65rem;
+}

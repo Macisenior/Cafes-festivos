@@ -5,6 +5,7 @@ import type { Group, Person } from '../../domain/entities'
 import { FirestoreV4AdministrationFunctionsClient } from '../../infrastructure/functions/firestore-v4-administration-functions-client'
 import { formatPdfDate, formatPdfMoney } from '../administracion/historical-pdf'
 import { eurosToCents } from '../aportaciones/cash-contribution-request'
+import { BodeguicaManagementReport } from './BodeguicaManagementReport'
 import { BodeguicaPeople } from './BodeguicaPeople'
 import './bodeguica-information.css'
 
@@ -244,6 +245,7 @@ export function BodeguicaAdministrationPage({ group, pin }: { group: Group; pin:
     {message && <p className="operation-message" role="status">{message}</p>}
     {data && <>
       <BodeguicaPeople key={data.generatedAt} people={data.people} busy={busy} onListCandidates={listCandidates} onSave={savePerson} />
+      <BodeguicaManagementReport data={data} />
       <section className="bodeguica-panel bodeguica-admin-panel" aria-labelledby="bodeguica-corrections-title">
         <h3 id="bodeguica-corrections-title">Correcciones</h3>
         <div className="bodeguica-admin-fields bodeguica-correction-fields">

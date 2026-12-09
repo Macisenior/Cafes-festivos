@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { BodeguicaInformationState } from '../../domain/bodeguica'
 import { remainingPurchaseInCents } from '../../domain/bodeguica'
 import { createBodeguicaStatement, createBodeguicaSummary, inBodeguicaDateRange, isBodeguicaDateRangeValid } from '../../domain/bodeguica-report'
@@ -14,6 +14,26 @@ const emptyRange: DateRange = { from: '', to: '' }
 
 function moneyTone(amount: number): string {
   return amount < 0 ? 'negative' : amount > 0 ? 'positive' : ''
+}
+
+const batchSize = 20
+
+function ReportSection({ title, summary, children }: { title: string; summary: string; children: ReactNode }) {
+  return <details className="bodeguica-panel bodeguica-disclosure">
+    <summary><strong>{title}</strong><small>{summary}</small></summary>
+    <div className="bodeguica-disclosure-content">{children}</div>
+  </details>
+}
+
+function ProgressiveHistory<T>({ items, render }: { items: readonly T[]; render: (visible: readonly T[]) => ReactNode }) {
+  const [limit, setLimit] = useState(batchSize)
+  return <>
+    {render(items.slice(0, limit))}
+    {limit < items.length && <button type="button" className="bodeguica-secondary-button"
+      onClick={() => setLimit((previous) => previous + batchSize)}>
+      Ver más ({items.length - limit} restantes)
+    </button>}
+  </>
 }
 
 function BodeguicaReports({ data }: { data: BodeguicaInformationState }) {
@@ -32,6 +52,8 @@ function BodeguicaReports({ data }: { data: BodeguicaInformationState }) {
     .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)) : []
   const pendingPurchases = [...data.purchases].filter((item) => remainingPurchaseInCents(item) > 0)
     .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
+  const rangeKey = range.from + ':' + range.to
+  const movementSummary = (count: number, amount: number) => validRange ? count + ' · ' + formatPdfMoney(amount) : 'Revisa las fechas'
   const totals = [
     { label: 'Total aportado', amount: summary.totalContributedInCents },
     { label: 'Total comprado', amount: summary.totalPurchasedInCents },
@@ -71,12 +93,11 @@ function BodeguicaReports({ data }: { data: BodeguicaInformationState }) {
       </ul>}
     </section>
 
-    <section className="expense-section bodeguica-panel" aria-labelledby="bodeguica-pending-title">
-      <div className="bodeguica-panel-heading"><h3 id="bodeguica-pending-title">Compras pendientes</h3></div>
+    <ReportSection title="Compras pendientes" summary={pendingPurchases.length + ' · ' + formatPdfMoney(summary.pendingInCents) + ' · Estado actual'}>
       {pendingPurchases.length === 0 ? <p>No hay compras pendientes de consumir.</p> : <div className="bodeguica-purchase-grid">
         {pendingPurchases.map((purchase) => <BodeguicaPurchaseCard key={purchase.id} purchase={purchase} />)}
       </div>}
-    </section>
+    </ReportSection>
 
     <section className="expense-section bodeguica-panel" aria-labelledby="bodeguica-range-title">
       <h3 id="bodeguica-range-title">Fechas de extractos e historiales</h3>
@@ -88,35 +109,34 @@ function BodeguicaReports({ data }: { data: BodeguicaInformationState }) {
       {!validRange && <p className="form-error" role="alert">La fecha Desde debe ser igual o anterior a la fecha Hasta.</p>}
     </section>
 
-    <section className="expense-section bodeguica-panel" aria-labelledby="bodeguica-statement-title">
-      <h3 id="bodeguica-statement-title">Extracto individual</h3>
+    <ReportSection title="Extracto individual" summary={statement && selectedPerson
+      ? selectedPerson.name + ' · ' + statement.entries.length + ' movimientos · Saldo ' + formatPdfMoney(statement.closingInCents)
+      : selectedPerson ? 'Revisa las fechas' : 'Sin participantes'}>
       {selectedPerson && <label className="bodeguica-statement-person">Persona<select value={selectedPerson.id} onChange={(event) => setPersonId(event.target.value)}>
         {people.map((person) => <option key={person.id} value={person.id}>{person.name}{person.isActive ? '' : ' (inactiva)'}</option>)}
       </select></label>}
       {!selectedPerson && <p>No hay personas para consultar.</p>}
       {statement && <>
         <div className="expense-report-total bodeguica-statement-total"><strong>Saldo inicial</strong><strong className={moneyTone(statement.openingInCents)}>{formatPdfMoney(statement.openingInCents)}</strong></div>
-        {statement.entries.length === 0 ? <p>No hay movimientos en las fechas seleccionadas.</p> : <ol className="bodeguica-records bodeguica-history">
-          {statement.entries.map((entry) => <li key={entry.id}>
+        {statement.entries.length === 0 ? <p>No hay movimientos en las fechas seleccionadas.</p> : <ProgressiveHistory key={rangeKey + selectedPerson?.id} items={statement.entries} render={(entries) => <ol className="bodeguica-records bodeguica-history">
+          {entries.map((entry) => <li key={entry.id}>
             <div className="bodeguica-record-heading"><strong>{entry.label}</strong><strong className={moneyTone(entry.amountInCents)}>{formatPdfMoney(entry.amountInCents)}</strong></div>
             <small>{entry.date ? formatPdfDate(entry.date) : 'Sin fecha histórica'} · Saldo <span className={moneyTone(entry.balanceInCents)}>{formatPdfMoney(entry.balanceInCents)}</span></small>
           </li>)}
-        </ol>}
+        </ol>} />}
         <div className="expense-report-total bodeguica-statement-total"><strong>Saldo final</strong><strong className={moneyTone(statement.closingInCents)}>{formatPdfMoney(statement.closingInCents)}</strong></div>
       </>}
-    </section>
+    </ReportSection>
 
     {validRange && <>
-      <section className="expense-section bodeguica-panel" aria-labelledby="bodeguica-purchases-title">
-        <h3 id="bodeguica-purchases-title">Historial de compras</h3>
-        {purchases.length === 0 ? <p>No hay compras en las fechas seleccionadas.</p> : <div className="bodeguica-purchase-grid">
-          {purchases.map((item) => <BodeguicaPurchaseCard key={item.id} purchase={item} />)}
-        </div>}
-      </section>
-      <section className="expense-section bodeguica-panel" aria-labelledby="bodeguica-consumptions-title">
-        <h3 id="bodeguica-consumptions-title">Historial de consumos</h3>
-        {consumptions.length === 0 ? <p>No hay consumos en las fechas seleccionadas.</p> : <ul className="bodeguica-records bodeguica-history">
-          {consumptions.map((item) => <li key={item.id}>
+        <ReportSection title="Historial de compras" summary={movementSummary(purchases.length, purchases.reduce((sum, item) => sum + item.originalAmountInCents, 0))}>
+        {purchases.length === 0 ? <p>No hay compras en las fechas seleccionadas.</p> : <ProgressiveHistory key={rangeKey} items={purchases} render={(entries) => <div className="bodeguica-purchase-grid">
+          {entries.map((item) => <BodeguicaPurchaseCard key={item.id} purchase={item} />)}
+        </div>} />}
+      </ReportSection>
+        <ReportSection title="Historial de consumos" summary={movementSummary(consumptions.length, consumptions.reduce((sum, item) => sum + item.lines.reduce((total, line) => total + line.amountInCents, 0), 0))}>
+        {consumptions.length === 0 ? <p>No hay consumos en las fechas seleccionadas.</p> : <ProgressiveHistory key={rangeKey} items={consumptions} render={(entries) => <ul className="bodeguica-records bodeguica-history">
+          {entries.map((item) => <li key={item.id}>
             <div className="bodeguica-record-heading"><strong>{formatPdfDate(item.date)}</strong>
               <strong>{formatPdfMoney(item.lines.reduce((total, line) => total + line.amountInCents, 0))}</strong></div>
             <details><summary>Compras y reparto</summary>
@@ -124,8 +144,8 @@ function BodeguicaReports({ data }: { data: BodeguicaInformationState }) {
               <ul>{item.allocations.map((line) => <li key={line.personId}>{personNames.get(line.personId) ?? line.personId} · {formatPdfMoney(line.amountInCents)}</li>)}</ul>
             </details>
           </li>)}
-        </ul>}
-      </section>
+        </ul>} />}
+      </ReportSection>
     </>}
   </>
 }
