@@ -1,0 +1,97 @@
+.group-mode-selector {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  margin: 0 0 0.9rem;
+}
+
+.group-mode-option {
+  position: relative;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.group-mode-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.group-mode-card {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  min-height: 3.65rem;
+  gap: clamp(0.35rem, 1.6vw, 0.7rem);
+  padding: 0.43rem clamp(0.38rem, 2vw, 0.85rem);
+  border: 1px solid #d5e5dd;
+  border-radius: 0.85rem;
+  background: #f5faf7;
+  color: #254a40;
+}
+
+.group-mode-option input:checked + .group-mode-card {
+  border-color: #14594e;
+  background: linear-gradient(125deg, #146759, #104c42);
+  color: #fff;
+  box-shadow: 0 0.16rem 0.45rem #164e4426;
+}
+
+.group-mode-option input:focus-visible + .group-mode-card {
+  outline: 2px solid #168264;
+  outline-offset: 3px;
+}
+
+.group-mode-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 clamp(1.48rem, 6vw, 2.2rem);
+  aspect-ratio: 1;
+  border-radius: 0.52rem;
+  background: #e4f0e9;
+  color: #195f50;
+}
+
+.group-mode-option input:checked + .group-mode-card .group-mode-icon {
+  background: #ffffff24;
+  color: inherit;
+}
+
+.group-mode-icon svg {
+  width: 65%;
+  height: 65%;
+}
+
+.group-mode-copy {
+  display: grid;
+  gap: 0.13rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.group-mode-copy strong {
+  font-size: clamp(0.78rem, 3.25vw, 1rem);
+  line-height: 1.12;
+}
+
+.group-mode-copy small {
+  color: inherit;
+  font-size: clamp(0.7rem, 2.7vw, 0.81rem);
+  line-height: 1.16;
+}
+
+@media (hover: hover) {
+  .group-mode-option:hover input:not(:checked) + .group-mode-card {
+    border-color: #8db4a6;
+    background: #edf6f1;
+  }
+}

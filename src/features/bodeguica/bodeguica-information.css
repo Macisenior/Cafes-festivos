@@ -29,28 +29,6 @@
   margin: 0;
 }
 
-.app-shell > label:has(+ .bodeguica-information, + .bodeguica-operation-page) {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.35rem 0.55rem;
-  margin-bottom: 0.85rem;
-  color: #42685b;
-  font-size: 0.82rem;
-  font-weight: 680;
-}
-
-.app-shell > label:has(+ .bodeguica-information, + .bodeguica-operation-page) select {
-  max-width: 100%;
-  min-height: 2.45rem;
-  padding: 0.35rem 0.5rem;
-  border: 1px solid #c8dcd3;
-  border-radius: 0.55rem;
-  background: #fff;
-  color: #233d35;
-  font-size: 0.9rem;
-}
-
 .bodeguica-context {
   margin: 0 0 0.2rem;
   color: #4a6d60;

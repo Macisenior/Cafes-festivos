@@ -1,3 +1,4 @@
+import { GroupModeSelector } from './GroupModeSelector'
 import { useEffect, useState } from 'react'
 import type { Firestore } from 'firebase/firestore'
 import { isClassicGroup } from '../domain/groups'
@@ -176,12 +177,8 @@ export function GroupWorkspace() {
       </nav>
       {screen === 'information' ? (
         <>
-          {state.bodeguicaGroups.length > 0 && <label>Grupo de información
-            <select value={bodeguica?.id ?? ''} onChange={(event) => setBodeguicaId(event.target.value)}>
-              <option value="">Grupo habitual</option>
-              {state.bodeguicaGroups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
-            </select>
-          </label>}
+          <GroupModeSelector label="Grupo de información" groups={state.bodeguicaGroups}
+            selectedId={bodeguica?.id ?? ''} onSelect={setBodeguicaId} />
           {bodeguica ? (
             <PinGuard {...operationalAccess}>
               <BodeguicaInformationPage key={bodeguica.id} group={bodeguica} pin={operationalPin ?? ''} />
@@ -198,12 +195,8 @@ export function GroupWorkspace() {
         </>
       ) : screen === 'operational' ? (
         <PinGuard {...operationalAccess}>
-          {state.bodeguicaGroups.length > 0 && <label>Modalidad operativa
-            <select value={bodeguica?.id ?? ''} onChange={(event) => setBodeguicaId(event.target.value)}>
-              <option value="">Grupo habitual</option>
-              {state.bodeguicaGroups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
-            </select>
-          </label>}
+          <GroupModeSelector label="Modalidad operativa" groups={state.bodeguicaGroups}
+            selectedId={bodeguica?.id ?? ''} onSelect={setBodeguicaId} />
           {bodeguica ? (
             <BodeguicaOperationalPage key={bodeguica.id} group={bodeguica} pin={operationalPin ?? ''} />
           ) : <OperationalPage
@@ -234,12 +227,8 @@ export function GroupWorkspace() {
             setAccessSessions((sessions) => unlockArea(sessions, 'administration'))
           }}
         >
-          {state.bodeguicaGroups.length > 0 && <label>Grupo de administración
-            <select value={bodeguica?.id ?? ''} onChange={(event) => setBodeguicaId(event.target.value)}>
-              <option value="">Grupo habitual</option>
-              {state.bodeguicaGroups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
-            </select>
-          </label>}
+          <GroupModeSelector label="Grupo de administración" groups={state.bodeguicaGroups}
+            selectedId={bodeguica?.id ?? ''} onSelect={setBodeguicaId} />
           {bodeguica ? (
             <BodeguicaAdministrationPage key={bodeguica.id} group={bodeguica} pin={administrationPin ?? ''} />
           ) : <AdministrationPage
