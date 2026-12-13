@@ -282,7 +282,6 @@ export function GroupWorkspace() {
               setAccessSessions((sessions) => lockArea(sessions, 'administration'))
             }}
           />}
-          {passkeySupported && <PasskeyEnrollment />}
         </PinGuard>
       )}
       {lockMessage && <p role="alert">{lockMessage}</p>}

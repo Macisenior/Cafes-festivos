@@ -85,18 +85,32 @@ export function PasskeyAdministration({ pin }: { pin: string }) {
       }
     } catch { setMessage('No se pudo completar la gestión de llaves.') } finally { setBusy(false) }
   }
+  const active = rows?.filter((row) => !row.revoked) ?? []
+  const revoked = rows?.filter((row) => row.revoked) ?? []
   return <section>
     <h2>Llaves de Operativa</h2>
     <button type="button" disabled={busy} onClick={() => void load()}>Consultar llaves</button>
-    {rows?.length === 0 && <p>No hay llaves registradas.</p>}
-    {rows?.map((row) => <div key={row.id}>
+    {rows && active.length === 0 && <p>No hay llaves activas.</p>}
+    {active.map((row) => <div key={row.id}>
       <strong>{row.name}</strong>
-      <p>Alta: {new Date(row.createdAt).toLocaleDateString('es')} · Último uso: {row.lastUsedAt ? new Date(row.lastUsedAt).toLocaleString('es') : 'Pendiente'}</p>
-      {row.revoked ? <p>Revocada</p> : confirm === row.id ? <>
+      <PasskeyDates row={row} />
+      {confirm === row.id ? <>
         <button type="button" disabled={busy} onClick={() => void load(row.id)}>Confirmar revocación</button>
         <button type="button" disabled={busy} onClick={() => setConfirm('')}>Cancelar</button>
       </> : <button type="button" disabled={busy} onClick={() => setConfirm(row.id)}>Revocar llave</button>}
     </div>)}
+    {revoked.length > 0 && <details>
+      <summary>Historial de llaves revocadas ({revoked.length})</summary>
+      {revoked.map((row) => <div key={row.id}>
+        <strong>{row.name}</strong>
+        <PasskeyDates row={row} />
+        <p>Revocada</p>
+      </div>)}
+    </details>}
     {message && <p role="status">{message}</p>}
   </section>
+}
+
+function PasskeyDates({ row }: { row: CredentialSummary }) {
+  return <p>Alta: {new Date(row.createdAt).toLocaleString('es', { dateStyle: 'short', timeStyle: 'medium' })} · Último uso: {row.lastUsedAt ? new Date(row.lastUsedAt).toLocaleString('es') : 'Pendiente'}</p>
 }
