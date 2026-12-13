@@ -19,45 +19,56 @@ function operationalFunctions(): Functions {
   return functions
 }
 
+export type OperationalCredential = string | { operationalSession: string }
+
+function authorization(credential: OperationalCredential) {
+  return typeof credential === 'string' ? { pin: credential } : credential
+}
+
+export function operationalPasskeyRequest<T>(data: Record<string, unknown>): Promise<T> {
+  return httpsCallable<Record<string, unknown>, T>(operationalFunctions(), 'operationalPasskeysV4')(data)
+    .then(({ data: result }) => result)
+}
+
 export class FirestoreV4OperationalFunctionsClient {
   async verifyOperationalPin(pin: string): Promise<void> {
     await httpsCallable<{ pin: string }, { verified: boolean }>(operationalFunctions(), 'verifyOperationalPin')({ pin })
   }
 
-  async createCashContribution(pin: string, input: NewContributionInput): Promise<Contribution> {
-    const result = await httpsCallable<{ pin: string; input: NewContributionInput }, Contribution>(
+  async createCashContribution(pin: OperationalCredential, input: NewContributionInput): Promise<Contribution> {
+    const result = await httpsCallable<{ pin?: string; operationalSession?: string; input: NewContributionInput }, Contribution>(
       operationalFunctions(),
       'createContributionV4',
-    )({ pin, input })
+    )({ ...authorization(pin), input })
     return result.data
   }
 
-  async readBodeguicaInformation(pin: string, groupId: string): Promise<BodeguicaInformationState> {
-    const result = await httpsCallable<{ pin: string; groupId: string; action: 'information' }, BodeguicaInformationState>(
+  async readBodeguicaInformation(pin: OperationalCredential, groupId: string): Promise<BodeguicaInformationState> {
+    const result = await httpsCallable<{ pin?: string; operationalSession?: string; groupId: string; action: 'information' }, BodeguicaInformationState>(
       operationalFunctions(), 'bodeguicaV4',
-    )({ pin, groupId, action: 'information' })
+    )({ ...authorization(pin), groupId, action: 'information' })
     return result.data
   }
 
-  async readBodeguica(pin: string, groupId: string): Promise<BodeguicaOperationalState> {
-    const result = await httpsCallable<{ pin: string; groupId: string; action: 'read' }, BodeguicaOperationalState>(
+  async readBodeguica(pin: OperationalCredential, groupId: string): Promise<BodeguicaOperationalState> {
+    const result = await httpsCallable<{ pin?: string; operationalSession?: string; groupId: string; action: 'read' }, BodeguicaOperationalState>(
       operationalFunctions(), 'bodeguicaV4',
-    )({ pin, groupId, action: 'read' })
+    )({ ...authorization(pin), groupId, action: 'read' })
     return result.data
   }
 
-  async executeBodeguica(pin: string, groupId: string, operation: BodeguicaOperation): Promise<BodeguicaOperationResult> {
-    const result = await httpsCallable<{ pin: string; groupId: string } & BodeguicaOperation, BodeguicaOperationResult>(
+  async executeBodeguica(pin: OperationalCredential, groupId: string, operation: BodeguicaOperation): Promise<BodeguicaOperationResult> {
+    const result = await httpsCallable<{ pin?: string; operationalSession?: string; groupId: string } & BodeguicaOperation, BodeguicaOperationResult>(
       operationalFunctions(), 'bodeguicaV4',
-    )({ pin, groupId, ...operation })
+    )({ ...authorization(pin), groupId, ...operation })
     return result.data
   }
 
-  async createExpense(pin: string, input: NewExpenseInput): Promise<Expense> {
-    const result = await httpsCallable<{ pin: string; input: NewExpenseInput }, Expense>(
+  async createExpense(pin: OperationalCredential, input: NewExpenseInput): Promise<Expense> {
+    const result = await httpsCallable<{ pin?: string; operationalSession?: string; input: NewExpenseInput }, Expense>(
       operationalFunctions(),
       'createExpenseV4',
-    )({ pin, input })
+    )({ ...authorization(pin), input })
     return result.data
   }
 }

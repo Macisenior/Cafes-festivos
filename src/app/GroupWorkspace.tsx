@@ -1,3 +1,4 @@
+import { PasskeyAdministration, PasskeyEnrollment, PasskeyLogin, type PasskeySession } from '../features/acceso/OperationalPasskeys'
 import { GroupModeSelector } from './GroupModeSelector'
 import { useEffect, useState } from 'react'
 import type { Firestore } from 'firebase/firestore'
@@ -25,7 +26,7 @@ import { OperationalPage } from '../features/operativa/OperationalPage'
 import { AdministrationPage } from '../features/administracion/AdministrationPage'
 import { PinGuard } from '../features/acceso/PinGuard'
 import { initialAccessSessions, lockArea, unlockArea } from '../features/acceso/pin-access'
-import { FirestoreV4OperationalFunctionsClient } from '../infrastructure/functions/firestore-v4-operational-functions-client'
+import { FirestoreV4OperationalFunctionsClient, operationalPasskeyRequest } from '../infrastructure/functions/firestore-v4-operational-functions-client'
 import { FirestoreV4AdministrationFunctionsClient } from '../infrastructure/functions/firestore-v4-administration-functions-client'
 
 type Screen = 'information' | 'operational' | 'administration'
@@ -49,6 +50,38 @@ export function GroupWorkspace() {
   const [screen, setScreen] = useState<Screen>('information')
   const [accessSessions, setAccessSessions] = useState(initialAccessSessions)
   const [operationalPin, setOperationalPin] = useState<string | null>(null)
+  const [passkey, setPasskey] = useState<PasskeySession | null>(null)
+  const [passkeysEnabled, setPasskeysEnabled] = useState(false)
+  const [lockMessage, setLockMessage] = useState('')
+  useEffect(() => {
+    if (state.status !== 'ready') return
+    let cancelled = false
+    void operationalPasskeyRequest<{ enabled: boolean }>({ action: 'status' })
+      .then(({ enabled }) => { if (!cancelled) setPasskeysEnabled(enabled) })
+      .catch(() => undefined)
+    return () => { cancelled = true }
+  }, [state.status])
+
+  useEffect(() => {
+    if (!passkey) return
+    const expire = () => { if (Date.now() >= passkey.expiresAt) setPasskey(null) }
+    const timer = window.setTimeout(expire, Math.max(0, passkey.expiresAt - Date.now()))
+    document.addEventListener('visibilitychange', expire)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', expire)
+    }
+  }, [passkey])
+
+  function lockOperational() {
+    setOperationalPin(null)
+    setPasskey(null)
+    setLockMessage('')
+    setAccessSessions((sessions) => lockArea(sessions, 'operational'))
+    if (passkey) void operationalPasskeyRequest({ action: 'lock', token: passkey.token })
+      .catch(() => setLockMessage('Operativa bloqueada en este dispositivo. El servidor no confirmó el cierre de la sesión.'))
+  }
+
   const [administrationPin, setAdministrationPin] = useState<string | null>(null)
   const [selectedPersonId, setSelectedPersonId] = useState<string | null>(null)
   const [isChangingGroup, setIsChangingGroup] = useState(false)
@@ -164,6 +197,10 @@ export function GroupWorkspace() {
       setAccessSessions((sessions) => unlockArea(sessions, 'operational'))
     },
   }
+  const passkeySupported = passkeysEnabled && typeof window.PublicKeyCredential === 'function'
+  const validPasskey = passkey && Date.now() < passkey.expiresAt ? passkey : null
+  const credential = validPasskey ? { operationalSession: validPasskey.token } : operationalPin ?? ''
+  const passkeyLogin = passkeySupported ? <PasskeyLogin onUnlock={setPasskey} /> : undefined
   const bodeguica = state.bodeguicaGroups.find((group) => group.id === bodeguicaId)
   const selectedPerson = getActivePeople(state.entities.people, state.entities.group.id)
     .find((person) => person.id === selectedPersonId) ?? null
@@ -180,8 +217,8 @@ export function GroupWorkspace() {
           <GroupModeSelector label="Grupo de información" groups={state.bodeguicaGroups}
             selectedId={bodeguica?.id ?? ''} onSelect={setBodeguicaId} />
           {bodeguica ? (
-            <PinGuard {...operationalAccess}>
-              <BodeguicaInformationPage key={bodeguica.id} group={bodeguica} pin={operationalPin ?? ''} />
+            <PinGuard {...operationalAccess} isUnlocked={operationalAccess.isUnlocked || !!validPasskey} alternative={passkeyLogin}>
+              <BodeguicaInformationPage key={bodeguica.id} group={bodeguica} pin={credential} />
             </PinGuard>
           ) : (
             <InformationPage
@@ -194,11 +231,11 @@ export function GroupWorkspace() {
           )}
         </>
       ) : screen === 'operational' ? (
-        <PinGuard {...operationalAccess}>
+        <PinGuard {...operationalAccess} isUnlocked={operationalAccess.isUnlocked || !!validPasskey} alternative={passkeyLogin}>
           <GroupModeSelector label="Modalidad operativa" groups={state.bodeguicaGroups}
             selectedId={bodeguica?.id ?? ''} onSelect={setBodeguicaId} />
           {bodeguica ? (
-            <BodeguicaOperationalPage key={bodeguica.id} group={bodeguica} pin={operationalPin ?? ''} />
+            <><button type="button" onClick={lockOperational}>Bloquear Operativa</button><BodeguicaOperationalPage key={bodeguica.id} group={bodeguica} pin={credential} /></>
           ) : <OperationalPage
             firestore={state.firestore}
             availableGroups={state.availableGroups}
@@ -209,12 +246,10 @@ export function GroupWorkspace() {
             groupError={groupError}
             onChangeGroup={(groupId) => void changeGroup(groupId)}
             onGroupChanged={reloadActiveGroup}
-            operationalPin={operationalPin ?? ''}
-            onLock={() => {
-              setOperationalPin(null)
-              setAccessSessions((sessions) => lockArea(sessions, 'operational'))
-            }}
+            operationalPin={credential}
+            onLock={lockOperational}
           />}
+          {passkeySupported && <PasskeyEnrollment />}
         </PinGuard>
       ) : (
         <PinGuard
@@ -227,6 +262,7 @@ export function GroupWorkspace() {
             setAccessSessions((sessions) => unlockArea(sessions, 'administration'))
           }}
         >
+          {passkeysEnabled && administrationPin && <PasskeyAdministration pin={administrationPin} />}
           <GroupModeSelector label="Grupo de administración" groups={state.bodeguicaGroups}
             selectedId={bodeguica?.id ?? ''} onSelect={setBodeguicaId} />
           {bodeguica ? (
@@ -246,8 +282,10 @@ export function GroupWorkspace() {
               setAccessSessions((sessions) => lockArea(sessions, 'administration'))
             }}
           />}
+          {passkeySupported && <PasskeyEnrollment />}
         </PinGuard>
       )}
+      {lockMessage && <p role="alert">{lockMessage}</p>}
       <footer className="app-footer" aria-label="Información del proyecto">
         <p className="app-footer-project"><strong>Proyecto Gastos del Grupo</strong><span>Versión 4.1</span></p>
         <p>Creado por José Luis Izquierdo <span aria-hidden="true">·</span> Desarrollado junto a ChatGPT (OpenAI)</p>
@@ -255,4 +293,3 @@ export function GroupWorkspace() {
     </main>
   )
 }
-

@@ -1,4 +1,4 @@
-﻿import { useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import type { ProtectedArea } from '../../config/access-pin-config'
 
 interface PinGuardProps {
@@ -8,6 +8,7 @@ interface PinGuardProps {
   validatePin(pin: string): Promise<void>
   onUnlock(pin: string): void
   children: ReactNode
+  alternative?: ReactNode
 }
 
 const labels: Readonly<Record<ProtectedArea, string>> = {
@@ -16,7 +17,7 @@ const labels: Readonly<Record<ProtectedArea, string>> = {
 }
 
 /** Guard reutilizable: valida el PIN correspondiente sin persistirlo en el navegador. */
-export function PinGuard({ area, isUnlocked, isConfigured, validatePin, onUnlock, children }: PinGuardProps) {
+export function PinGuard({ area, isUnlocked, isConfigured, validatePin, onUnlock, children, alternative }: PinGuardProps) {
   const [pin, setPin] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [isValidating, setIsValidating] = useState(false)
@@ -54,6 +55,7 @@ export function PinGuard({ area, isUnlocked, isConfigured, validatePin, onUnlock
         </label>
         <button type="submit" disabled={isValidating}>{isValidating ? 'Verificando…' : `Desbloquear ${labels[area]}`}</button>
       </form>
+      {alternative}
       {error && <p className="form-error" role="alert">{error}</p>}
     </section>
   )

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { remainingPurchaseInCents, type BodeguicaConsumptionLine, type BodeguicaOperation, type BodeguicaOperationalState, type BodeguicaPurchase } from '../../domain/bodeguica'
 import { calculateEqualAllocations } from '../../domain/financial-engine'
 import type { Group } from '../../domain/entities'
-import { FirestoreV4OperationalFunctionsClient } from '../../infrastructure/functions/firestore-v4-operational-functions-client'
+import { FirestoreV4OperationalFunctionsClient, type OperationalCredential } from '../../infrastructure/functions/firestore-v4-operational-functions-client'
 import { eurosToCents } from '../aportaciones/cash-contribution-request'
 import { BodeguicaPurchaseCard } from './BodeguicaPurchaseCard'
 import './bodeguica-information.css'
@@ -60,7 +60,7 @@ function previewConsumption(purchases: readonly BodeguicaPurchase[], amounts: Re
   const allocations = total > 0 && participantIds.length > 0 ? calculateEqualAllocations(total, participantIds) : []
   return { lines, total, allocations }
 }
-export function BodeguicaOperationalPage({ group, pin }: { group: Group; pin: string }) {
+export function BodeguicaOperationalPage({ group, pin }: { group: Group; pin: OperationalCredential }) {
   const storageKey = `bodeguica:pendiente:${group.id}`
   const [pending, setPending] = useState(() => readPending(storageKey))
   const [view, setView] = useState<BodeguicaOperationalState | null>(null)

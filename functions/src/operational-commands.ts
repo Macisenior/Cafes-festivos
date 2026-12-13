@@ -52,8 +52,9 @@ export async function createCashContributionCommand(
   command: OperationalContributionCommand,
   expectedPin: string,
   writes: OperationalWritePort,
+  authorize: () => void | Promise<void> = () => assertOperationalPin(command.pin, expectedPin),
 ): Promise<Contribution> {
-  assertOperationalPin(command.pin, expectedPin)
+  await authorize()
   assertGroupId(command.input?.groupId)
 
   const snapshot = await writes.readGroup(command.input.groupId)
@@ -68,8 +69,9 @@ export async function createExpenseCommand(
   command: OperationalExpenseCommand,
   expectedPin: string,
   writes: OperationalWritePort,
+  authorize: () => void | Promise<void> = () => assertOperationalPin(command.pin, expectedPin),
 ): Promise<Expense> {
-  assertOperationalPin(command.pin, expectedPin)
+  await authorize()
   assertGroupId(command.input?.groupId)
 
   const snapshot = await writes.readGroup(command.input.groupId)

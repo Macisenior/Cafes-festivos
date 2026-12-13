@@ -1,8 +1,8 @@
-﻿import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import type { Firestore } from 'firebase/firestore'
 import type { Contribution, GroupId, Person } from '../../domain/entities'
 import { createGroupFinancialView } from '../../domain/financial-adapter'
-import { FirestoreV4OperationalFunctionsClient } from '../../infrastructure/functions/firestore-v4-operational-functions-client'
+import { FirestoreV4OperationalFunctionsClient, type OperationalCredential } from '../../infrastructure/functions/firestore-v4-operational-functions-client'
 
 import { FirestoreV4GroupReadService } from '../../infrastructure/firestore/firestore-v4-group-read-service'
 import {
@@ -25,7 +25,7 @@ interface AddCashContributionFormProps {
   groupName: string
   people: readonly Person[]
   firestore: Firestore
-  operationalPin: string
+  operationalPin: OperationalCredential
   onGroupChanged(): Promise<void>
 }
 

@@ -4,7 +4,7 @@ import { remainingPurchaseInCents } from '../../domain/bodeguica'
 import { createBodeguicaStatement, createBodeguicaSummary, inBodeguicaDateRange, isBodeguicaDateRangeValid } from '../../domain/bodeguica-report'
 import type { DateRange } from '../../domain/dates'
 import type { Group } from '../../domain/entities'
-import { FirestoreV4OperationalFunctionsClient } from '../../infrastructure/functions/firestore-v4-operational-functions-client'
+import { FirestoreV4OperationalFunctionsClient, type OperationalCredential } from '../../infrastructure/functions/firestore-v4-operational-functions-client'
 import { formatPdfDate, formatPdfMoney } from '../administracion/historical-pdf'
 import { BodeguicaPurchaseCard } from './BodeguicaPurchaseCard'
 import './bodeguica-information.css'
@@ -150,7 +150,7 @@ function BodeguicaReports({ data }: { data: BodeguicaInformationState }) {
   </>
 }
 
-export function BodeguicaInformationPage({ group, pin }: { group: Group; pin: string }) {
+export function BodeguicaInformationPage({ group, pin }: { group: Group; pin: OperationalCredential }) {
   const [attempt, setAttempt] = useState(0)
   const [data, setData] = useState<BodeguicaInformationState | null>(null)
   const [error, setError] = useState<string | null>(null)

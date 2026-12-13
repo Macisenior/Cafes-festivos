@@ -1,3 +1,4 @@
+import type { OperationalCredential } from '../../infrastructure/functions/firestore-v4-operational-functions-client'
 import type { Firestore } from 'firebase/firestore'
 import type { GroupFinancialEntities, GroupFinancialView } from '../../domain/financial-adapter'
 import type { Group } from '../../domain/entities'
@@ -15,7 +16,7 @@ interface OperationalPageProps {
   entities: GroupFinancialEntities
   financialView: GroupFinancialView
   selectedPersonId: string | null
-  operationalPin: string
+  operationalPin: OperationalCredential
   isChangingGroup: boolean
   groupError: string | null
   onChangeGroup(groupId: string): void

@@ -1,3 +1,4 @@
+import { assertOperationalAccess } from './operational-passkeys'
 import { getApps, initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
 import { defineSecret } from 'firebase-functions/params'
@@ -84,7 +85,8 @@ function createOperationalPinVerification(receivedPin: unknown): void {
 export const createContributionV4 = onCall({ region: V4_FUNCTIONS_REGION, secrets: [operationalPin] }, async (request) => {
   assertAuthenticated(request.auth)
   try {
-    return await createCashContributionCommand(request.data, operationalPin.value(), writes)
+    return await createCashContributionCommand(request.data, operationalPin.value(), writes, () =>
+      assertOperationalAccess(request.data, request.auth!.uid, operationalPin.value(), request.rawRequest.get('Origin')))
   } catch (error) {
     return mapOperationalError(error)
   }
@@ -93,7 +95,8 @@ export const createContributionV4 = onCall({ region: V4_FUNCTIONS_REGION, secret
 export const createExpenseV4 = onCall({ region: V4_FUNCTIONS_REGION, secrets: [operationalPin] }, async (request) => {
   assertAuthenticated(request.auth)
   try {
-    return await createExpenseCommand(request.data, operationalPin.value(), writes)
+    return await createExpenseCommand(request.data, operationalPin.value(), writes, () =>
+      assertOperationalAccess(request.data, request.auth!.uid, operationalPin.value(), request.rawRequest.get('Origin')))
   } catch (error) {
     return mapOperationalError(error)
   }
@@ -105,3 +108,5 @@ export { previewV3BackupReplacementV4, replaceV3BackupGroupV4 } from './maintena
 
 export { bodeguicaV4 } from './bodeguica-functions'
 export { bodeguicaAdministrationV4 } from './bodeguica-administration-functions'
+
+export { operationalPasskeysV4 } from './operational-passkeys'

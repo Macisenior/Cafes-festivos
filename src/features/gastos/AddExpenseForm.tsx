@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import type { Expense, Group, Person } from '../../domain/entities'
 import type { ExpenseDistributionMode, PersonId } from '../../domain/reparto'
-import { FirestoreV4OperationalFunctionsClient } from '../../infrastructure/functions/firestore-v4-operational-functions-client'
+import { FirestoreV4OperationalFunctionsClient, type OperationalCredential } from '../../infrastructure/functions/firestore-v4-operational-functions-client'
 import { createHistoricalSiteSuggestions } from './historical-site-suggestions'
 
 import { eurosToCents } from '../aportaciones/cash-contribution-request'
@@ -18,7 +18,7 @@ interface AddExpenseFormProps {
   group: Group
   people: readonly Person[]
   expenses: readonly Expense[]
-  operationalPin: string
+  operationalPin: OperationalCredential
   onGroupChanged(): Promise<void>
 }
 

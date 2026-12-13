@@ -1,3 +1,4 @@
+import { assertOperationalAccess } from './operational-passkeys'
 import { getApps, initializeApp } from 'firebase-admin/app'
 import { getFirestore, type DocumentReference, type Transaction } from 'firebase-admin/firestore'
 import { defineSecret } from 'firebase-functions/params'
@@ -11,7 +12,7 @@ import {
 import { addCashContribution, ContributionDomainError } from '../../src/domain/contributions'
 import type { Contribution, Person } from '../../src/domain/entities'
 import { calculateEqualAllocations } from '../../src/domain/financial-engine'
-import { assertOperationalPin, OperationalAuthorizationError, OperationalRequestError } from './operational-commands'
+import { OperationalAuthorizationError, OperationalRequestError } from './operational-commands'
 
 import { add, cents, conflict, consumeLines, date, id, invalid, participantIds, record, text } from './bodeguica-validation'
 
@@ -168,7 +169,7 @@ export const bodeguicaV4 = onCall({ region: V4_FUNCTIONS_REGION, secrets: [opera
   if (!request.auth) throw new HttpsError('unauthenticated', 'Se requiere una sesión Firebase autenticada.')
   try {
     const command = record(request.data)
-    assertOperationalPin(command.pin, operationalPin.value())
+    await assertOperationalAccess(command, request.auth.uid, operationalPin.value(), request.rawRequest.get('Origin'))
     const groupId = id(command.groupId, 'El grupo')
     const group = firestore.collection('grupos_v4').doc(groupId)
     const root = firestore.collection(BODEGUICA_COLLECTION).doc(groupId)

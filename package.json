@@ -27,6 +27,7 @@
                     "test:operations":  "npm run functions:build \u0026\u0026 firebase emulators:exec --only firestore,auth,functions \"vitest run tests/functions-emulator --maxWorkers=1 --no-file-parallelism --testTimeout=15000\""
                 },
     "dependencies":  {
+                         "@simplewebauthn/browser":  "^14.2.0",
                          "firebase":  "^12.17.1",
                          "html-to-image":  "^1.11.13",
                          "react":  "^19.2.8",
