@@ -1,3 +1,4 @@
+import type { NotebookRequest } from './bodeguica-notebook-documents'
 import type { BodeguicaConsumption, BodeguicaGroup, BodeguicaPurchase } from './bodeguica'
 import type { Contribution, Person } from './entities'
 
@@ -79,6 +80,7 @@ export type BodeguicaPersonRequest =
   | { action: 'deactivatePerson' | 'reactivatePerson'; input: { personId: string } }
 
 export type BodeguicaAdministrationRequest =
+  | NotebookRequest
   | BodeguicaPersonRequest
   | { action: 'listPersonCandidates' }
   | BodeguicaCorrectionRequest

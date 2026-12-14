@@ -5,6 +5,7 @@ import type { Group, Person } from '../../domain/entities'
 import { FirestoreV4AdministrationFunctionsClient } from '../../infrastructure/functions/firestore-v4-administration-functions-client'
 import { formatPdfDate, formatPdfMoney } from '../administracion/historical-pdf'
 import { eurosToCents } from '../aportaciones/cash-contribution-request'
+import { BodeguicaNotebook } from './BodeguicaNotebook'
 import { BodeguicaManagementReport } from './BodeguicaManagementReport'
 import { BodeguicaPeople } from './BodeguicaPeople'
 import './bodeguica-information.css'
@@ -144,6 +145,7 @@ function describeAudit(entry: BodeguicaAudit, people: readonly Person[]): string
 }
 
 export function BodeguicaAdministrationPage({ group, pin }: { group: Group; pin: string }) {
+  const [notebookAvailable, setNotebookAvailable] = useState(false)
   const [data, setData] = useState<BodeguicaBackup | null>(null)
   const [selection, setSelection] = useState<Selection | null>(null)
   const [prepared, setPrepared] = useState<PreparedRestore | null>(null)
@@ -171,6 +173,14 @@ export function BodeguicaAdministrationPage({ group, pin }: { group: Group; pin:
     catch (reason) { setError(errorText(reason)); return false }
     finally { locked.current = false; setBusy(false) }
   }
+
+  useEffect(() => {
+    let active = true
+    void client.executeBodeguicaAdministration<{ enabled: boolean }>(pin, group.id, { action: 'notebookStatus' })
+      .then(({ enabled }) => { if (active) setNotebookAvailable(enabled) })
+      .catch(() => { if (active) setNotebookAvailable(false) })
+    return () => { active = false }
+  }, [group.id, pin, data?.generatedAt])
 
   function execute<T>(request: BodeguicaAdministrationRequest) {
     return client.executeBodeguicaAdministration<T>(pin, group.id, request)
@@ -245,6 +255,7 @@ export function BodeguicaAdministrationPage({ group, pin }: { group: Group; pin:
     {message && <p className="operation-message" role="status">{message}</p>}
     {data && <>
       <BodeguicaPeople key={data.generatedAt} people={data.people} busy={busy} onListCandidates={listCandidates} onSave={savePerson} />
+      {notebookAvailable && <BodeguicaNotebook execute={execute} onPurchase={reload} disabled={busy} revision={data.generatedAt} />}
       <BodeguicaManagementReport data={data} />
       <section className="bodeguica-panel bodeguica-admin-panel" aria-labelledby="bodeguica-corrections-title">
         <h3 id="bodeguica-corrections-title">Correcciones</h3>
