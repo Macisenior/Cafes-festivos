@@ -2959,3 +2959,13 @@ select {
   .monthly-contribution-card summary { align-items: flex-start; }
   .monthly-pdf-groups { grid-template-columns: 1fr; }
 }
+
+.passkey-recovery-button {
+  min-height: 44px;
+  padding: .35rem .25rem;
+  color: #155e52;
+  background: transparent;
+  border: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}

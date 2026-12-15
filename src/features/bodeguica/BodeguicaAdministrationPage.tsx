@@ -242,6 +242,7 @@ export function BodeguicaAdministrationPage({ group, pin }: { group: Group; pin:
     return result
   }
 
+  const activePeople = data?.people.filter((person) => person.isActive).length ?? 0
   const movements = { contribution: data?.contributions, purchase: data?.purchases, consumption: data?.consumptions }
   const selectedRevision = selection && movements[selection.kind]?.find((item) => item.id === selection.id)?.revision
 
@@ -254,7 +255,12 @@ export function BodeguicaAdministrationPage({ group, pin }: { group: Group; pin:
     {error && <p className="form-error" role="alert">{error}</p>}
     {message && <p className="operation-message" role="status">{message}</p>}
     {data && <>
-      <BodeguicaPeople key={data.generatedAt} people={data.people} busy={busy} onListCandidates={listCandidates} onSave={savePerson} />
+      <details className="bodeguica-panel bodeguica-admin-panel bodeguica-disclosure">
+        <summary><strong>Personas</strong><small>{activePeople} en activo · {data.people.length - activePeople} de baja</small></summary>
+        <div className="bodeguica-disclosure-content">
+          <BodeguicaPeople key={data.generatedAt} people={data.people} busy={busy} onListCandidates={listCandidates} onSave={savePerson} />
+        </div>
+      </details>
       {notebookAvailable && <BodeguicaNotebook execute={execute} onPurchase={reload} disabled={busy} revision={data.generatedAt} />}
       <BodeguicaManagementReport data={data} />
       <section className="bodeguica-panel bodeguica-admin-panel" aria-labelledby="bodeguica-corrections-title">
