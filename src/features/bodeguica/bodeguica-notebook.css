@@ -25,9 +25,3 @@
 @media (max-width: 600px) {
   .notebook-actions button { flex: 1 1 auto; }
 }
-
-.notebook-pending-report .notebook-actions p { margin: 0; }
-.notebook-pending-report .bodeguica-record-heading { gap: .75rem; overflow-wrap: anywhere; }
-.notebook-pending-report .bodeguica-record-heading strong:last-child { white-space: nowrap; }
-.notebook-pending-report time { margin-inline-start: 0; }
-.notebook-pending-archived { margin-inline-start: .55rem; }

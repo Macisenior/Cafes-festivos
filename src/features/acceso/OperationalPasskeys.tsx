@@ -8,19 +8,6 @@ type CredentialSummary = {
   id: string; name: string; createdAt: number; lastUsedAt: number | null; revoked: boolean
 }
 
-const passkeyConfirmedKey = 'v4.operational-passkey-confirmed'
-let passkeyConfirmedInPage = false
-
-function rememberConfirmedPasskey() {
-  passkeyConfirmedInPage = true
-  try { window.localStorage.setItem(passkeyConfirmedKey, 'true') } catch { /* Preferencia visual opcional. */ }
-}
-
-function hasConfirmedPasskey() {
-  if (passkeyConfirmedInPage) return true
-  try { return window.localStorage.getItem(passkeyConfirmedKey) === 'true' } catch { return false }
-}
-
 export function PasskeyLogin({ onUnlock }: { onUnlock(session: PasskeySession): void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
@@ -33,9 +20,7 @@ export function PasskeyLogin({ onUnlock }: { onUnlock(session: PasskeySession): 
         action: 'start-authentication',
       })
       const response = await startAuthentication({ optionsJSON: options })
-      const session = await operationalPasskeyRequest<PasskeySession>({ action: 'finish-authentication', challengeId, response })
-      rememberConfirmedPasskey()
-      onUnlock(session)
+      onUnlock(await operationalPasskeyRequest<PasskeySession>({ action: 'finish-authentication', challengeId, response }))
     } catch { setError(true) } finally { setBusy(false) }
   }
   return <div className="pin-form">
@@ -46,7 +31,6 @@ export function PasskeyLogin({ onUnlock }: { onUnlock(session: PasskeySession): 
 
 export function PasskeyEnrollment() {
   const [open, setOpen] = useState(false)
-  const [confirmed, setConfirmed] = useState(hasConfirmedPasskey)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   async function register(event: FormEvent<HTMLFormElement>) {
@@ -63,8 +47,6 @@ export function PasskeyEnrollment() {
       })
       const response = await startRegistration({ optionsJSON: options })
       await operationalPasskeyRequest({ action: 'finish-registration', challengeId, response })
-      rememberConfirmedPasskey()
-      setConfirmed(true)
       setOpen(false)
       setMessage('Llave activada para Operativa.')
     } catch {
@@ -72,9 +54,7 @@ export function PasskeyEnrollment() {
     } finally { setBusy(false) }
   }
   return <section>
-    {!open && <button type="button" className={confirmed ? 'passkey-recovery-button' : undefined} onClick={() => setOpen(true)}>
-      {confirmed ? 'Configurar una nueva llave' : 'Activar llave de acceso'}
-    </button>}
+    {!open && <button type="button" onClick={() => setOpen(true)}>Activar llave de acceso</button>}
     {open && <form className="pin-form" onSubmit={(event) => void register(event)}>
       <label>Nombre de la llave <input name="name" maxLength={60} placeholder="Mi móvil" /></label>
       <label>PIN de Operativa <input name="pin" type="password" inputMode="numeric" required /></label>
