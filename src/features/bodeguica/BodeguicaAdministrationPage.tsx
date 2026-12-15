@@ -12,6 +12,8 @@ import './bodeguica-information.css'
 
 const client = new FirestoreV4AdministrationFunctionsClient()
 
+type AdministrationSnapshot = BodeguicaBackup & { cancelPurchaseEnabled?: boolean }
+
 type Selection = { kind: 'contribution' | 'purchase' | 'consumption'; id: string }
 type PreparedRestore = { backup: unknown; preview: BodeguicaRestorePreview; operationId: string }
 
@@ -121,6 +123,34 @@ function EditMovement({ selection, data, busy, onSave }: {
   </form>
 }
 
+function CancelPurchase({ purchase, busy, onSave }: {
+  purchase: BodeguicaPurchase
+  busy: boolean
+  onSave(operation: BodeguicaCorrectionRequest): Promise<void>
+}) {
+  const operationId = useRef<string | null>(null)
+  if (purchase.consumedAmountInCents > 0) return <p>Esta compra tiene consumos asociados y no se puede anular.</p>
+
+  function confirm(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const reason = String(new FormData(event.currentTarget).get('reason') ?? '').trim()
+    if (busy || !reason) return
+    void onSave({ action: 'cancelPurchase', input: {
+      id: purchase.id, operationId: operationId.current ??= crypto.randomUUID(),
+      expectedRevision: purchase.revision ?? null, reason,
+    } })
+  }
+
+  return <details className="bodeguica-admin-form">
+    <summary>Anular compra</summary>
+    <form className="expense-form" onSubmit={confirm}>
+      <p>Se reintegrarán <strong>{formatPdfMoney(purchase.originalAmountInCents)}</strong> en caja con efecto desde el {formatPdfDate(purchase.date)}. Se conservará la compra en la auditoría. Si está vinculada al Cuaderno, volverá a quedar pendiente de asignar.</p>
+      <label>Motivo de la anulación<input name="reason" maxLength={300} disabled={busy} required /></label>
+      <button type="submit" className="bodeguica-admin-primary" disabled={busy}>Confirmar anulación</button>
+    </form>
+  </details>
+}
+
 function contributionLabel(item: BodeguicaContribution, people: readonly Person[]): string {
   const name = people.find((person) => person.id === item.personId)?.name ?? item.personId
   return `${name} · ${formatPdfDate(item.date)} · ${formatPdfMoney(item.amountInCents)}`
@@ -129,6 +159,7 @@ function contributionLabel(item: BodeguicaContribution, people: readonly Person[
 const auditLabels = {
   contribution: 'Corrección de aportación',
   purchase: 'Corrección de compra',
+  purchaseCancellation: 'Anulación de compra',
   consumption: 'Corrección de consumo',
   restore: 'Restauración',
 }
@@ -136,6 +167,7 @@ const auditLabels = {
 function describeAudit(entry: BodeguicaAudit, people: readonly Person[]): string {
   if (entry.kind === 'restore') return 'Copia del ' + new Date(entry.sourceGeneratedAt).toLocaleString('es-ES')
   if (entry.kind === 'contribution') return contributionLabel(entry.before, people) + ' → ' + contributionLabel(entry.after, people)
+  if (entry.kind === 'purchaseCancellation') return entry.before.concept + ' · ' + formatPdfDate(entry.before.date) + ' · Reintegrado ' + formatPdfMoney(entry.before.originalAmountInCents)
   if (entry.kind === 'purchase') {
     const label = (item: BodeguicaPurchase) => `${item.concept} · ${formatPdfDate(item.date)} · ${formatPdfMoney(item.originalAmountInCents)}`
     return `${label(entry.before)} → ${label(entry.after)}`
@@ -146,7 +178,7 @@ function describeAudit(entry: BodeguicaAudit, people: readonly Person[]): string
 
 export function BodeguicaAdministrationPage({ group, pin }: { group: Group; pin: string }) {
   const [notebookAvailable, setNotebookAvailable] = useState(false)
-  const [data, setData] = useState<BodeguicaBackup | null>(null)
+  const [data, setData] = useState<AdministrationSnapshot | null>(null)
   const [selection, setSelection] = useState<Selection | null>(null)
   const [prepared, setPrepared] = useState<PreparedRestore | null>(null)
   const [busy, setBusy] = useState(true)
@@ -156,7 +188,7 @@ export function BodeguicaAdministrationPage({ group, pin }: { group: Group; pin:
 
   useEffect(() => {
     let cancelled = false
-    void client.executeBodeguicaAdministration<BodeguicaBackup>(pin, group.id, { action: 'export' })
+    void client.executeBodeguicaAdministration<AdministrationSnapshot>(pin, group.id, { action: 'export' })
       .then((snapshot) => { if (!cancelled) setData(snapshot) })
       .catch((reason: unknown) => { if (!cancelled) setError(errorText(reason)) })
       .finally(() => { if (!cancelled) { locked.current = false; setBusy(false) } })
@@ -187,7 +219,7 @@ export function BodeguicaAdministrationPage({ group, pin }: { group: Group; pin:
   }
 
   async function reload() {
-    try { setData(await execute<BodeguicaBackup>({ action: 'export' })) }
+    try { setData(await execute<AdministrationSnapshot>({ action: 'export' })) }
     catch (reason) { setError(`No se ha podido actualizar la vista: ${errorText(reason)}`) }
   }
 
@@ -196,7 +228,7 @@ export function BodeguicaAdministrationPage({ group, pin }: { group: Group; pin:
       await execute<BodeguicaAudit>(request)
       setSelection(null)
       setPrepared(null)
-      setMessage('Corrección registrada en la auditoría.')
+      setMessage(request.action === 'cancelPurchase' ? 'Compra anulada y registrada en la auditoría.' : 'Corrección registrada en la auditoría.')
       await reload()
     })
   }
@@ -242,8 +274,10 @@ export function BodeguicaAdministrationPage({ group, pin }: { group: Group; pin:
     return result
   }
 
+  const activePurchases = data?.purchases.filter((purchase) => !purchase.cancelled) ?? []
+  const selectedPurchase = selection?.kind === 'purchase' ? activePurchases.find((purchase) => purchase.id === selection.id) : undefined
   const activePeople = data?.people.filter((person) => person.isActive).length ?? 0
-  const movements = { contribution: data?.contributions, purchase: data?.purchases, consumption: data?.consumptions }
+  const movements = { contribution: data?.contributions, purchase: activePurchases, consumption: data?.consumptions }
   const selectedRevision = selection && movements[selection.kind]?.find((item) => item.id === selection.id)?.revision
 
   return <section className="bodeguica-administration" aria-labelledby="bodeguica-admin-title">
@@ -274,7 +308,7 @@ export function BodeguicaAdministrationPage({ group, pin }: { group: Group; pin:
           <label>Compra<select value={selection?.kind === 'purchase' ? selection.id : ''} disabled={busy}
             onChange={(event) => setSelection(event.target.value ? { kind: 'purchase', id: event.target.value } : null)}>
             <option value="">Selecciona una compra</option>
-            {data.purchases.map((item) => <option key={item.id} value={item.id}>{formatPdfDate(item.date)} · {item.concept}</option>)}
+            {activePurchases.map((item) => <option key={item.id} value={item.id}>{formatPdfDate(item.date)} · {item.concept}</option>)}
           </select></label>
           <label>Consumo<select value={selection?.kind === 'consumption' ? selection.id : ''} disabled={busy}
             onChange={(event) => setSelection(event.target.value ? { kind: 'consumption', id: event.target.value } : null)}>
@@ -285,6 +319,7 @@ export function BodeguicaAdministrationPage({ group, pin }: { group: Group; pin:
           </select></label>
         </div>
         {selection && <EditMovement key={selection.kind + selection.id + (selectedRevision ?? '')} selection={selection} data={data} busy={busy} onSave={correct} />}
+        {selectedPurchase && data.cancelPurchaseEnabled === true && <CancelPurchase key={selectedPurchase.id + (selectedRevision ?? '')} purchase={selectedPurchase} busy={busy} onSave={correct} />}
       </section>
 
       <section className="bodeguica-panel bodeguica-admin-panel" aria-labelledby="bodeguica-backup-title">
@@ -307,7 +342,7 @@ export function BodeguicaAdministrationPage({ group, pin }: { group: Group; pin:
 
       <section className="bodeguica-panel bodeguica-admin-panel" aria-labelledby="bodeguica-audit-title">
         <h3 id="bodeguica-audit-title">Auditoría</h3>
-        {data.audit.length === 0 && <p>No hay correcciones ni restauraciones registradas.</p>}
+        {data.audit.length === 0 && <p>No hay correcciones, anulaciones ni restauraciones registradas.</p>}
         <ul className="bodeguica-records">
           {[...data.audit].sort((a, b) => b.recordedAt.localeCompare(a.recordedAt)).map((entry) => <li key={entry.id}>
             <strong>{auditLabels[entry.kind]}</strong>

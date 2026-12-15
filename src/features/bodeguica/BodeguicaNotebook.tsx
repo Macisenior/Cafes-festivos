@@ -190,7 +190,9 @@ export function BodeguicaNotebook({ execute: send, onPurchase, disabled, revisio
         </dl>
         {note.notes && <p className="notebook-note">{note.notes}</p>}
         <BodeguicaNotebookDocuments noteId={note.id} execute={execute} disabled={blocked} revision={documentsRevision} />
-        {note.purchaseIds.length > 0 && <p>{note.purchaseIds.length} {note.purchaseIds.length === 1 ? 'compra vinculada' : 'compras vinculadas'}</p>}
+        {note.purchaseIds.length > 0 && <p>{note.purchaseIds.length} {note.purchaseIds.length === 1 ? 'compra vinculada' : 'compras vinculadas'}
+          {Boolean(note.cancelledPurchaseCount) && <> · {note.cancelledPurchaseCount} {note.cancelledPurchaseCount === 1 ? 'anulada' : 'anuladas'}</>}
+        </p>}
         <div className="notebook-actions">
           {!note.archived && <>
             <button className="bodeguica-secondary-button" type="button" disabled={blocked}

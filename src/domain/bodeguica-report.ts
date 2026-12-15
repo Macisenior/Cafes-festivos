@@ -1,7 +1,7 @@
 import type { BodeguicaInformationState } from './bodeguica'
 import type { DateRange } from './dates'
 import type { PersonId } from './reparto'
-import { remainingPurchaseInCents } from './bodeguica'
+import { effectivePurchaseAmountInCents, remainingPurchaseInCents } from './bodeguica'
 
 function sum<T>(items: readonly T[], amount: (item: T) => number): number {
   return items.reduce((total, item) => total + amount(item), 0)
@@ -17,7 +17,7 @@ export function isBodeguicaDateRangeValid({ from, to }: DateRange): boolean {
 
 export function createBodeguicaSummary(state: BodeguicaInformationState) {
   const totalContributedInCents = sum(state.contributions, (item) => item.amountInCents)
-  const totalPurchasedInCents = sum(state.purchases, (item) => item.originalAmountInCents)
+  const totalPurchasedInCents = sum(state.purchases, effectivePurchaseAmountInCents)
   const totalConsumedInCents = sum(state.consumptions, (session) => sum(session.lines, (line) => line.amountInCents))
   const pendingInCents = sum(state.purchases, remainingPurchaseInCents)
   const contributedByPerson = new Map<PersonId, number>()

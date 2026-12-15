@@ -11,6 +11,7 @@ export interface NotebookNote extends NotebookNoteFields {
   archived: boolean
   registeredInCents: number
   purchaseIds: readonly string[]
+  cancelledPurchaseCount?: number
 }
 
 export interface NotebookPurchaseInput {

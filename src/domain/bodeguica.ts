@@ -18,6 +18,7 @@ export interface BodeguicaPurchase {
   concept: string
   originalAmountInCents: AmountInCents
   consumedAmountInCents: AmountInCents
+  cancelled?: true
   revision?: string
 }
 
@@ -62,6 +63,10 @@ export interface BodeguicaInformationState {
 
 export type BodeguicaOperationResult = Contribution | BodeguicaPurchase | BodeguicaConsumption
 
+export function effectivePurchaseAmountInCents(purchase: BodeguicaPurchase): AmountInCents {
+  return purchase.cancelled ? 0 : purchase.originalAmountInCents
+}
+
 export function remainingPurchaseInCents(purchase: BodeguicaPurchase): AmountInCents {
-  return purchase.originalAmountInCents - purchase.consumedAmountInCents
+  return effectivePurchaseAmountInCents(purchase) - purchase.consumedAmountInCents
 }

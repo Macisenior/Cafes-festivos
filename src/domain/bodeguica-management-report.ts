@@ -13,7 +13,7 @@ function snapshot(state: BodeguicaInformationState, includes: (date: string | nu
     ...state,
     contributions: state.contributions.filter((item) => includes(item.date)),
     consumptions,
-    purchases: state.purchases.filter((item) => includes(item.date)).map((item) => ({
+    purchases: state.purchases.filter((item) => !item.cancelled && includes(item.date)).map((item) => ({
       ...item, consumedAmountInCents: consumed.get(item.id) ?? 0,
     })),
   }
