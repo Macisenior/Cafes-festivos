@@ -5,6 +5,7 @@ import { eurosToCents } from '../aportaciones/cash-contribution-request'
 import { BodeguicaPurchaseFields } from './BodeguicaPurchaseFields'
 import { BodeguicaNotebookDocuments, type ExecuteNotebook } from './BodeguicaNotebookDocuments'
 import { BodeguicaNotebookBackup } from './BodeguicaNotebookBackup'
+import { NotebookPendingReport } from './NotebookPendingReport'
 import './bodeguica-notebook.css'
 
 const currency = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' })
@@ -141,6 +142,7 @@ export function BodeguicaNotebook({ execute: send, onPurchase, disabled, revisio
         <p className="notebook-confirmation" role="status">El Cuaderno ha alcanzado el 80 % de al menos un límite.
           Consulta la capacidad disponible antes de añadir más anotaciones o adjuntos.</p>
       )}
+      <NotebookPendingReport notes={notes} />
       <BodeguicaNotebookBackup execute={execute} disabled={blocked || Boolean(editor)} onRestore={async () => {
         setDocumentsRevision((value) => value + 1)
         await refresh()

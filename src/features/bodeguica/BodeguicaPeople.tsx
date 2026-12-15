@@ -48,7 +48,6 @@ export function BodeguicaPeople({ people, busy, onListCandidates, onSave }: Peop
   const [candidates, setCandidates] = useState<readonly BodeguicaPersonCandidate[]>([])
   const [search, setSearch] = useState('')
   const [choice, setChoice] = useState('')
-  const activeCount = people.filter((person) => person.isActive).length
   const memberIds = new Set(people.map(({ id }) => id))
   const matches = candidates.filter((person) => !memberIds.has(person.personId) &&
     searchText(person.name + ' ' + person.sourceGroupName).includes(searchText(search.trim())))
@@ -79,16 +78,10 @@ export function BodeguicaPeople({ people, busy, onListCandidates, onSave }: Peop
     setPending({ person, activate: !person.isActive })
   }
 
-  return <section className="bodeguica-panel bodeguica-admin-panel" aria-labelledby="bodeguica-people-title">
-    <div className="bodeguica-panel-heading">
-      <div>
-        <h3 id="bodeguica-people-title">Personas</h3>
-        <p>{activeCount} en activo · {people.length - activeCount} de baja</p>
-      </div>
-      <div className="bodeguica-admin-actions">
-        <button type="button" className="bodeguica-admin-primary" disabled={busy} onClick={() => open({ kind: 'new', id: crypto.randomUUID() })}>Nueva persona</button>
-        <button type="button" className="bodeguica-secondary-button" disabled={busy} onClick={() => void showExisting()}>Añadir existente</button>
-      </div>
+  return <>
+    <div className="bodeguica-admin-actions">
+      <button type="button" className="bodeguica-admin-primary" disabled={busy} onClick={() => open({ kind: 'new', id: crypto.randomUUID() })}>Nueva persona</button>
+      <button type="button" className="bodeguica-secondary-button" disabled={busy} onClick={() => void showExisting()}>Añadir existente</button>
     </div>
     {editor?.kind === 'new' && <ContactForm key={editor.id} id={editor.id} busy={busy} onSave={save} onCancel={() => setEditor(null)} />}
     {editor?.kind === 'existing' && <form className="bodeguica-admin-form" onSubmit={(event) => {
@@ -138,5 +131,5 @@ export function BodeguicaPeople({ people, busy, onListCandidates, onSave }: Peop
         </div>}
       </li>)}
     </ul>
-  </section>
+  </>
 }
