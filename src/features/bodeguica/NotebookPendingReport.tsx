@@ -27,6 +27,7 @@ export function NotebookPendingReport({ notes }: { notes: readonly NotebookNote[
             <strong>{formatPdfMoney(row.amountInCents)}</strong>
           </div>
           <time dateTime={row.date}>{formatPdfDate(row.date)}</time>
+          {row.pendingUnits !== undefined && <small className="notebook-pending-archived">Unidades pendientes: {row.pendingUnits}</small>}
           {row.archived && <small className="notebook-pending-archived">Archivada</small>}
         </li>)}
       </ul> : <p>No hay anotaciones con importe pendiente de asignar.</p>}

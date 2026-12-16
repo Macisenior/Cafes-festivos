@@ -178,6 +178,7 @@ function describeAudit(entry: BodeguicaAudit, people: readonly Person[]): string
 
 export function BodeguicaAdministrationPage({ group, pin }: { group: Group; pin: string }) {
   const [notebookAvailable, setNotebookAvailable] = useState(false)
+  const [notebookUnitsEnabled, setNotebookUnitsEnabled] = useState(false)
   const [data, setData] = useState<AdministrationSnapshot | null>(null)
   const [selection, setSelection] = useState<Selection | null>(null)
   const [prepared, setPrepared] = useState<PreparedRestore | null>(null)
@@ -208,9 +209,9 @@ export function BodeguicaAdministrationPage({ group, pin }: { group: Group; pin:
 
   useEffect(() => {
     let active = true
-    void client.executeBodeguicaAdministration<{ enabled: boolean }>(pin, group.id, { action: 'notebookStatus' })
-      .then(({ enabled }) => { if (active) setNotebookAvailable(enabled) })
-      .catch(() => { if (active) setNotebookAvailable(false) })
+    void client.executeBodeguicaAdministration<{ enabled: boolean; unitsEnabled?: boolean }>(pin, group.id, { action: 'notebookStatus' })
+      .then(({ enabled, unitsEnabled }) => { if (active) { setNotebookAvailable(enabled); setNotebookUnitsEnabled(unitsEnabled === true) } })
+      .catch(() => { if (active) { setNotebookAvailable(false); setNotebookUnitsEnabled(false) } })
     return () => { active = false }
   }, [group.id, pin, data?.generatedAt])
 
@@ -295,7 +296,7 @@ export function BodeguicaAdministrationPage({ group, pin }: { group: Group; pin:
           <BodeguicaPeople key={data.generatedAt} people={data.people} busy={busy} onListCandidates={listCandidates} onSave={savePerson} />
         </div>
       </details>
-      {notebookAvailable && <BodeguicaNotebook execute={execute} onPurchase={reload} disabled={busy} revision={data.generatedAt} />}
+      {notebookAvailable && <BodeguicaNotebook unitsEnabled={notebookUnitsEnabled} execute={execute} onPurchase={reload} disabled={busy} revision={data.generatedAt} />}
       <BodeguicaManagementReport data={data} />
       <section className="bodeguica-panel bodeguica-admin-panel" aria-labelledby="bodeguica-corrections-title">
         <h3 id="bodeguica-corrections-title">Correcciones</h3>
@@ -340,24 +341,26 @@ export function BodeguicaAdministrationPage({ group, pin }: { group: Group; pin:
         </div>}
       </section>
 
-      <section className="bodeguica-panel bodeguica-admin-panel" aria-labelledby="bodeguica-audit-title">
-        <h3 id="bodeguica-audit-title">Auditoría</h3>
-        {data.audit.length === 0 && <p>No hay correcciones, anulaciones ni restauraciones registradas.</p>}
-        <ul className="bodeguica-records">
-          {[...data.audit].sort((a, b) => b.recordedAt.localeCompare(a.recordedAt)).map((entry) => <li key={entry.id}>
-            <strong>{auditLabels[entry.kind]}</strong>
-            <p>{entry.reason} · {new Date(entry.recordedAt).toLocaleString('es-ES')}</p>
-            <p>{describeAudit(entry, data.people)}</p>
-            <details><summary>Detalle de auditoría</summary>
-              <p>Usuario: {entry.actorUid}</p>
-              {entry.kind !== 'restore' && <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{JSON.stringify({ anterior: entry.before, posterior: entry.after }, null, 2)}</pre>}
-            </details>
-            {entry.kind === 'restore' && <button type="button" disabled={busy} onClick={() => void action(async () => {
-              download(await execute<BodeguicaBackup>({ action: 'checkpoint', operationId: entry.id }))
-            })}>Descargar copia previa</button>}
-          </li>)}
-        </ul>
-      </section>
+      <details className="bodeguica-panel bodeguica-admin-panel bodeguica-disclosure">
+        <summary><strong>Auditoría</strong></summary>
+        <div className="bodeguica-disclosure-content">
+          {data.audit.length === 0 && <p>No hay correcciones, anulaciones ni restauraciones registradas.</p>}
+          <ul className="bodeguica-records">
+            {[...data.audit].sort((a, b) => b.recordedAt.localeCompare(a.recordedAt)).map((entry) => <li key={entry.id}>
+              <strong>{auditLabels[entry.kind]}</strong>
+              <p>{entry.reason} · {new Date(entry.recordedAt).toLocaleString('es-ES')}</p>
+              <p>{describeAudit(entry, data.people)}</p>
+              <details><summary>Detalle de auditoría</summary>
+                <p>Usuario: {entry.actorUid}</p>
+                {entry.kind !== 'restore' && <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{JSON.stringify({ anterior: entry.before, posterior: entry.after }, null, 2)}</pre>}
+              </details>
+              {entry.kind === 'restore' && <button type="button" disabled={busy} onClick={() => void action(async () => {
+                download(await execute<BodeguicaBackup>({ action: 'checkpoint', operationId: entry.id }))
+              })}>Descargar copia previa</button>}
+            </li>)}
+          </ul>
+        </div>
+      </details>
     </>}
   </section>
 }
