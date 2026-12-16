@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useState, type FormEvent } from 'react'
 import type { NotebookCapacity } from '../../domain/bodeguica-notebook-documents'
-import type { NotebookNote, NotebookPurchaseInput } from '../../domain/bodeguica-notebook'
+import { isNotebookUnits, notebookAllocatedCents, type NotebookNote, type NotebookPurchaseInput } from '../../domain/bodeguica-notebook'
 import { eurosToCents } from '../aportaciones/cash-contribution-request'
 import { BodeguicaPurchaseFields } from './BodeguicaPurchaseFields'
 import { BodeguicaNotebookDocuments, type ExecuteNotebook } from './BodeguicaNotebookDocuments'
@@ -16,10 +16,11 @@ const labelDate = (date: string) => date.split('-').reverse().join('/')
 
 type Editor = { kind: 'note'; note: NotebookNote | null } | { kind: 'purchase'; note: NotebookNote; id: string }
 
-export function BodeguicaNotebook({ execute: send, onPurchase, disabled, revision }: { execute: ExecuteNotebook; onPurchase(): Promise<void>; disabled: boolean; revision: string }) {
+export function BodeguicaNotebook({ execute: send, onPurchase, disabled, revision, unitsEnabled }: { unitsEnabled: boolean; execute: ExecuteNotebook; onPurchase(): Promise<void>; disabled: boolean; revision: string }) {
   const [documentsRevision, setDocumentsRevision] = useState(0)
   const [notes, setNotes] = useState<NotebookNote[] | null>(null)
   const [editor, setEditor] = useState<Editor | null>(null)
+  const [unitsToBuy, setUnitsToBuy] = useState('')
   const [confirmation, setConfirmation] = useState<NotebookPurchaseInput | null>(null)
   const [showArchived, setShowArchived] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -74,6 +75,7 @@ export function BodeguicaNotebook({ execute: send, onPurchase, disabled, revisio
   function edit(next: Editor) {
     setError('')
     setMessage('')
+    setUnitsToBuy('')
     setEditor(next)
   }
 
@@ -86,14 +88,17 @@ export function BodeguicaNotebook({ execute: send, onPurchase, disabled, revisio
     const amount = String(fields.get('amount')).trim()
     try {
       if (editor.kind === 'purchase') {
+        if (unitPurchase && proportionalAmount === null) throw new Error('Introduce un número de unidades dentro del pendiente.')
         setConfirmation({
           id: editor.id, noteId: editor.note.id, expectedRevision: editor.note.revision,
-          date, concept, originalAmountInCents: eurosToCents(amount),
+          date, concept, originalAmountInCents: proportionalAmount ?? eurosToCents(amount),
+          ...(unitPurchase ? { units: requestedUnits } : {}),
         })
       } else {
         const input = {
           id: editor.note?.id ?? crypto.randomUUID(), expectedRevision: editor.note?.revision ?? null,
           date, concept, notes: String(fields.get('notes')), amountInCents: amount ? eurosToCents(amount) : null,
+          ...(fields.has('totalUnits') ? { totalUnits: fields.get('totalUnits') ? Number(fields.get('totalUnits')) : null } : {}),
         }
         void run(async () => { await execute({ action: 'saveNote', input }); setEditor(null) }, 'Anotación guardada.', true)
       }
@@ -116,6 +121,13 @@ export function BodeguicaNotebook({ execute: send, onPurchase, disabled, revisio
 
   const visible = notes?.filter((note) => note.archived === showArchived) ?? []
   const pending = editor?.note?.amountInCents == null ? 0 : editor.note.amountInCents - editor.note.registeredInCents
+  const unitPurchase = editor?.kind === 'purchase' && editor.note.totalUnits !== undefined ? editor.note : null
+  const requestedUnits = Number(unitsToBuy)
+  const pendingUnits = (unitPurchase?.totalUnits ?? 0) - (unitPurchase?.registeredUnits ?? 0)
+  const proportionalAmount = unitPurchase?.totalUnits !== undefined && unitPurchase.amountInCents !== null &&
+    isNotebookUnits(requestedUnits) && requestedUnits <= pendingUnits
+    ? notebookAllocatedCents(unitPurchase.amountInCents, unitPurchase.totalUnits, (unitPurchase.registeredUnits ?? 0) + requestedUnits) - unitPurchase.registeredInCents
+    : null
   return <section className="bodeguica-panel bodeguica-admin-panel notebook" aria-labelledby="notebook-title">
     <div className="section-heading">
       <h3 id="notebook-title">Cuaderno de Bodeguica</h3>
@@ -158,13 +170,23 @@ export function BodeguicaNotebook({ execute: send, onPurchase, disabled, revisio
         <form key={editor.kind + (editor.note?.id ?? 'new')} className="notebook-form" onSubmit={submit}>
           <fieldset disabled={blocked || confirmation !== null}>
             {editor.kind === 'purchase' ? <div className="bodeguica-admin-fields">
-              <BodeguicaPurchaseFields date={editor.note.date} concept={editor.note.concept} amount={asInput(pending)} />
+              {unitPurchase ? <>
+                <label>Fecha<input name="date" type="date" defaultValue={editor.note.date} required /></label>
+                <label>Concepto<input name="concept" defaultValue={editor.note.concept} required /></label>
+                <label>Unidades a asignar<input type="number" min={1} max={pendingUnits} step={1} required
+                  value={unitsToBuy} onChange={(event) => setUnitsToBuy(event.target.value)} /></label>
+                <p>Disponibles {pendingUnits} · Importe calculado {proportionalAmount === null ? '—' : euros(proportionalAmount)}</p>
+              </> : <BodeguicaPurchaseFields date={editor.note.date} concept={editor.note.concept} amount={asInput(pending)} />}
             </div> : <>
               <div className="bodeguica-admin-fields">
                 <label>Fecha<input name="date" type="date" defaultValue={editor.note?.date ?? today()} required /></label>
                 <label>Concepto<input name="concept" maxLength={160} defaultValue={editor.note?.concept ?? ''} required /></label>
                 <label>Importe total (€)<input name="amount" inputMode="decimal" placeholder="Opcional"
-                  defaultValue={editor.note?.amountInCents == null ? '' : asInput(editor.note.amountInCents)} /></label>
+                  defaultValue={editor.note?.amountInCents == null ? '' : asInput(editor.note.amountInCents)}
+                  readOnly={Boolean(editor.note?.totalUnits && editor.note.purchaseIds.length)} /></label>
+                {((unitsEnabled && !editor.note?.purchaseIds.length) || editor.note?.totalUnits !== undefined) &&
+                  <label>Unidades totales (opcional)<input name="totalUnits" type="number" min={1} step={1}
+                    defaultValue={editor.note?.totalUnits ?? ''} readOnly={!unitsEnabled || Boolean(editor.note?.purchaseIds.length)} /></label>}
               </div>
               <label>Notas<textarea name="notes" rows={4} maxLength={4000} defaultValue={editor.note?.notes ?? ''} /></label>
             </>}
@@ -175,6 +197,7 @@ export function BodeguicaNotebook({ execute: send, onPurchase, disabled, revisio
           </fieldset>
         </form>
         {confirmation && <div className="notebook-confirmation">
+          {confirmation.units !== undefined && <p>Asignarás {confirmation.units} unidades. Quedarán {pendingUnits - confirmation.units} unidades y {euros(pending - confirmation.originalAmountInCents)} pendientes.</p>}
           <p>Registrarás una compra de <strong>{euros(confirmation.originalAmountInCents)}</strong> el {labelDate(confirmation.date)}. Se descontará de la caja de Bodeguica.</p>
           <div className="notebook-actions">
             <button type="button" className="bodeguica-primary-button" disabled={blocked} onClick={register}>Registrar compra</button>
@@ -188,6 +211,7 @@ export function BodeguicaNotebook({ execute: send, onPurchase, disabled, revisio
           <div><dt>Registrado</dt><dd>{euros(note.registeredInCents)}</dd></div>
           <div><dt>Por decidir</dt><dd>{note.amountInCents === null ? '—' : euros(note.amountInCents - note.registeredInCents)}</dd></div>
         </dl>
+        {note.totalUnits !== undefined && <p>Unidades totales: {note.totalUnits} · Asignadas: {note.registeredUnits ?? 0} · Pendientes: {note.totalUnits - (note.registeredUnits ?? 0)}</p>}
         {note.notes && <p className="notebook-note">{note.notes}</p>}
         <BodeguicaNotebookDocuments noteId={note.id} execute={execute} disabled={blocked} revision={documentsRevision} />
         {note.purchaseIds.length > 0 && <p>{note.purchaseIds.length} {note.purchaseIds.length === 1 ? 'compra vinculada' : 'compras vinculadas'}
@@ -197,7 +221,7 @@ export function BodeguicaNotebook({ execute: send, onPurchase, disabled, revisio
           {!note.archived && <>
             <button className="bodeguica-secondary-button" type="button" disabled={blocked}
               onClick={() => edit({ kind: 'note', note })}>Editar</button>
-            <button className="bodeguica-primary-button" type="button" disabled={blocked || note.amountInCents === null || note.amountInCents <= note.registeredInCents}
+            <button className="bodeguica-primary-button" type="button" disabled={blocked || note.amountInCents === null || note.amountInCents <= note.registeredInCents || (note.totalUnits !== undefined && !unitsEnabled)}
               onClick={() => edit({ kind: 'purchase', note, id: crypto.randomUUID() })}>Preparar compra</button>
           </>}
           <button className="bodeguica-secondary-button" type="button" disabled={blocked} onClick={() => void run(

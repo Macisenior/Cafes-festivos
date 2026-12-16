@@ -22,7 +22,7 @@ export function notebookArchiveHeader(manifest: NotebookManifest): Blob {
 }
 
 function validateManifest(manifest: NotebookManifest) {
-  if (manifest?.format !== NOTEBOOK_BACKUP_FORMAT || manifest.version !== 1 || !Array.isArray(manifest.documents) ||
+  if (manifest?.format !== NOTEBOOK_BACKUP_FORMAT || !(manifest.version === 1 || manifest.version === 2) || !Array.isArray(manifest.documents) ||
       manifest.documents.length > NOTEBOOK_BACKUP_MAX_ENTRIES) throw new Error('Selecciona una copia válida del Cuaderno de Bodeguica.')
 }
 

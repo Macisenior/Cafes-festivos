@@ -30,3 +30,12 @@ it('permite generar el informe con total cero', async () => {
   expect(report).toEqual({ rows: [], totalInCents: 0 })
   expect(await createNotebookPendingPdf(report, '15/12/2026').text()).toContain('0,00')
 })
+
+it('muestra en pantalla y en el PDF las unidades de las anotaciones archivadas', async () => {
+  const report = notebookPendingReport([{ ...note, archived: true, amountInCents: 2156, registeredInCents: 578, totalUnits: 56, registeredUnits: 15 }])
+  expect(report.rows[0]).toMatchObject({pendingUnits:41,amountInCents:1578})
+  expect(report.totalInCents).toBe(1578)
+  const pdf = await createNotebookPendingPdf(report, '16/12/2026').text()
+  expect(pdf).toContain('Unidades pendientes: 41')
+  expect(pdf).toContain('15,78')
+})

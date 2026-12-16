@@ -178,6 +178,7 @@ function describeAudit(entry: BodeguicaAudit, people: readonly Person[]): string
 
 export function BodeguicaAdministrationPage({ group, pin }: { group: Group; pin: string }) {
   const [notebookAvailable, setNotebookAvailable] = useState(false)
+  const [notebookUnitsEnabled, setNotebookUnitsEnabled] = useState(false)
   const [data, setData] = useState<AdministrationSnapshot | null>(null)
   const [selection, setSelection] = useState<Selection | null>(null)
   const [prepared, setPrepared] = useState<PreparedRestore | null>(null)
@@ -208,9 +209,9 @@ export function BodeguicaAdministrationPage({ group, pin }: { group: Group; pin:
 
   useEffect(() => {
     let active = true
-    void client.executeBodeguicaAdministration<{ enabled: boolean }>(pin, group.id, { action: 'notebookStatus' })
-      .then(({ enabled }) => { if (active) setNotebookAvailable(enabled) })
-      .catch(() => { if (active) setNotebookAvailable(false) })
+    void client.executeBodeguicaAdministration<{ enabled: boolean; unitsEnabled?: boolean }>(pin, group.id, { action: 'notebookStatus' })
+      .then(({ enabled, unitsEnabled }) => { if (active) { setNotebookAvailable(enabled); setNotebookUnitsEnabled(unitsEnabled === true) } })
+      .catch(() => { if (active) { setNotebookAvailable(false); setNotebookUnitsEnabled(false) } })
     return () => { active = false }
   }, [group.id, pin, data?.generatedAt])
 
@@ -295,7 +296,7 @@ export function BodeguicaAdministrationPage({ group, pin }: { group: Group; pin:
           <BodeguicaPeople key={data.generatedAt} people={data.people} busy={busy} onListCandidates={listCandidates} onSave={savePerson} />
         </div>
       </details>
-      {notebookAvailable && <BodeguicaNotebook execute={execute} onPurchase={reload} disabled={busy} revision={data.generatedAt} />}
+      {notebookAvailable && <BodeguicaNotebook unitsEnabled={notebookUnitsEnabled} execute={execute} onPurchase={reload} disabled={busy} revision={data.generatedAt} />}
       <BodeguicaManagementReport data={data} />
       <section className="bodeguica-panel bodeguica-admin-panel" aria-labelledby="bodeguica-corrections-title">
         <h3 id="bodeguica-corrections-title">Correcciones</h3>
