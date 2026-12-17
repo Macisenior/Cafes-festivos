@@ -443,6 +443,39 @@
   font-weight: 750;
 }
 
+.bodeguica-purchase-disclosure {
+  align-self: start;
+  min-width: 0;
+  border: 1px solid #dce8e2;
+  border-radius: 0.85rem;
+  background: #fff;
+}
+
+.bodeguica-purchase-disclosure > summary {
+  padding: 0.65rem 0.85rem;
+  border-radius: inherit;
+  color: #1c4537;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.bodeguica-purchase-summary-amounts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.65rem;
+  margin-inline-start: 0.45rem;
+  max-width: 100%;
+  color: #0c7258;
+  font-size: 0.85rem;
+  vertical-align: middle;
+}
+
+.bodeguica-purchase-disclosure > .bodeguica-purchase-card {
+  border: 0;
+  border-top: 1px solid #dce8e2;
+  border-radius: 0 0 0.85rem 0.85rem;
+}
+
 .bodeguica-purchase-input {
   padding-top: 0.55rem;
   border-top: 1px solid #e3eee8;

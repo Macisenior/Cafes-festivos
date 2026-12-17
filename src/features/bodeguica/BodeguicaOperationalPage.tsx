@@ -206,17 +206,29 @@ export function BodeguicaOperationalPage({ group, pin }: { group: Group; pin: Op
               <legend>Compras pendientes</legend>
               {pendingPurchases.length === 0 && <p>No hay compras pendientes de consumir.</p>}
               <div className="bodeguica-purchase-grid">
-                {pendingPurchases.map((purchase) => <BodeguicaPurchaseCard key={purchase.id} purchase={purchase}>
-                  <label className="bodeguica-purchase-input">
-                    Importe consumido hoy (€)
-                    <input aria-label={`Importe consumido hoy de ${purchase.concept} (€)`}
-                      name={`purchase-${purchase.id}`} inputMode="decimal" placeholder="0,00" value={amounts[purchase.id] ?? ''}
-                      onChange={(event) => {
-                        const amount = event.target.value
-                        setAmounts((current) => ({ ...current, [purchase.id]: amount }))
-                      }} />
-                  </label>
-                </BodeguicaPurchaseCard>)}
+                {pendingPurchases.map((purchase) => {
+                  const amount = amounts[purchase.id] ?? ''
+                  return <details key={purchase.id} className="bodeguica-purchase-disclosure">
+                    <summary>
+                      <strong>{purchase.concept}</strong>
+                      <span className="bodeguica-purchase-summary-amounts">
+                        <span>Restante {formatAmount(remainingPurchaseInCents(purchase))}</span>
+                        {amount.trim() && <strong>Introducido {amount.trim()} €</strong>}
+                      </span>
+                    </summary>
+                    <BodeguicaPurchaseCard purchase={purchase}>
+                      <label className="bodeguica-purchase-input">
+                        Importe consumido hoy (€)
+                        <input aria-label={`Importe consumido hoy de ${purchase.concept} (€)`}
+                          name={`purchase-${purchase.id}`} inputMode="decimal" placeholder="0,00" value={amount}
+                          onChange={(event) => {
+                            const nextAmount = event.target.value
+                            setAmounts((current) => ({ ...current, [purchase.id]: nextAmount }))
+                          }} />
+                      </label>
+                    </BodeguicaPurchaseCard>
+                  </details>
+                })}
               </div>
             </fieldset>
 
