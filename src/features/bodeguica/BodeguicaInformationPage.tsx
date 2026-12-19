@@ -48,7 +48,7 @@ function BodeguicaReports({ data }: { data: BodeguicaInformationState }) {
   const statement = selectedPerson && validRange ? createBodeguicaStatement(data, selectedPerson.id, range) : null
   const purchases = validRange ? data.purchases.filter((item) => inBodeguicaDateRange(item.date, range))
     .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)) : []
-  const consumptions = validRange ? data.consumptions.filter((item) => inBodeguicaDateRange(item.date, range))
+  const consumptions = validRange ? data.consumptions.filter((item) => !item.cancelled && inBodeguicaDateRange(item.date, range))
     .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)) : []
   const pendingPurchases = [...data.purchases].filter((item) => remainingPurchaseInCents(item) > 0)
     .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))

@@ -18,7 +18,8 @@ export function isBodeguicaDateRangeValid({ from, to }: DateRange): boolean {
 export function createBodeguicaSummary(state: BodeguicaInformationState) {
   const totalContributedInCents = sum(state.contributions, (item) => item.amountInCents)
   const totalPurchasedInCents = sum(state.purchases, effectivePurchaseAmountInCents)
-  const totalConsumedInCents = sum(state.consumptions, (session) => sum(session.lines, (line) => line.amountInCents))
+  const consumptions = state.consumptions.filter((session) => !session.cancelled)
+  const totalConsumedInCents = sum(consumptions, (session) => sum(session.lines, (line) => line.amountInCents))
   const pendingInCents = sum(state.purchases, remainingPurchaseInCents)
   const contributedByPerson = new Map<PersonId, number>()
   const allocatedByPerson = new Map<PersonId, number>()
@@ -29,7 +30,7 @@ export function createBodeguicaSummary(state: BodeguicaInformationState) {
   }
 
   state.contributions.forEach((item) => accumulate(contributedByPerson, item.personId, item.amountInCents))
-  state.consumptions.forEach((session) => {
+  consumptions.forEach((session) => {
     session.lines.forEach((line) => accumulate(consumedByPurchase, line.purchaseId, line.amountInCents))
     session.allocations.forEach((item) => accumulate(allocatedByPerson, item.personId, item.amountInCents))
   })
@@ -54,7 +55,7 @@ export function createBodeguicaStatement(state: BodeguicaInformationState, perso
     label: item.date === null ? 'Aportación sin fecha' : 'Aportación',
     amountInCents: item.amountInCents,
   }))
-  const charges = state.consumptions.flatMap((session) => session.allocations.filter((item) => item.personId === personId).map((item) => ({
+  const charges = state.consumptions.filter((session) => !session.cancelled).flatMap((session) => session.allocations.filter((item) => item.personId === personId).map((item) => ({
     id: 'consumo-' + session.id,
     date: session.date,
     label: 'Consumo',

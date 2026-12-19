@@ -23,6 +23,7 @@ export type BodeguicaAudit = AuditBase & (
   | { kind: 'purchase'; before: BodeguicaPurchase; after: BodeguicaPurchase }
   | { kind: 'purchaseCancellation'; before: BodeguicaPurchase; after: BodeguicaPurchase }
   | { kind: 'consumption'; before: BodeguicaConsumption; after: BodeguicaConsumption }
+  | { kind: 'consumptionCancellation'; before: BodeguicaConsumption; after: BodeguicaConsumption }
   | { kind: 'restore'; sourceGeneratedAt: string; beforeFingerprint: string; afterFingerprint: string }
 )
 
@@ -68,6 +69,7 @@ export type BodeguicaCorrectionRequest =
   | { action: 'cancelPurchase'; input: CorrectionInput & Pick<BodeguicaPurchase, 'id'> }
   | { action: 'correctPurchase'; input: CorrectionInput & Pick<BodeguicaPurchase, 'id' | 'date' | 'concept' | 'originalAmountInCents'> }
   | { action: 'correctConsumption'; input: CorrectionInput & Pick<BodeguicaConsumption, 'id' | 'date' | 'lines' | 'participantIds'> }
+  | { action: 'cancelConsumption'; input: CorrectionInput & Pick<BodeguicaConsumption, 'id'> }
 
 export interface BodeguicaPersonCandidate {
   sourceGroupId: string

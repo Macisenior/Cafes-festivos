@@ -12,7 +12,7 @@ import './bodeguica-information.css'
 
 const client = new FirestoreV4AdministrationFunctionsClient()
 
-type AdministrationSnapshot = BodeguicaBackup & { cancelPurchaseEnabled?: boolean }
+type AdministrationSnapshot = BodeguicaBackup & { cancelPurchaseEnabled?: boolean; cancelConsumptionEnabled?: boolean }
 
 type Selection = { kind: 'contribution' | 'purchase' | 'consumption'; id: string }
 type PreparedRestore = { backup: unknown; preview: BodeguicaRestorePreview; operationId: string }
@@ -151,6 +151,46 @@ function CancelPurchase({ purchase, busy, onSave }: {
   </details>
 }
 
+function CancelConsumption({ session, data, busy, onSave }: {
+  session: BodeguicaConsumption
+  data: BodeguicaBackup
+  busy: boolean
+  onSave(operation: BodeguicaCorrectionRequest): Promise<void>
+}) {
+  const attempt = useRef<{ reason: string; id: string } | null>(null)
+
+  function confirm(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const reason = String(new FormData(event.currentTarget).get('reason') ?? '').trim()
+    if (busy || !reason) return
+    if (attempt.current?.reason !== reason) attempt.current = { reason, id: crypto.randomUUID() }
+    void onSave({ action: 'cancelConsumption', input: {
+      id: session.id, operationId: attempt.current.id, expectedRevision: session.revision ?? null, reason,
+    } })
+  }
+
+  return <details className="bodeguica-admin-form">
+    <summary>Anular consumo</summary>
+    <form className="expense-form" onSubmit={confirm}>
+      <p>La anulación tendrá efecto desde el {formatPdfDate(session.date)} y quedará registrada en Auditoría.</p>
+      <div>
+        <strong>Importes que volverán a quedar pendientes</strong>
+        <ul>{session.lines.map((line) => <li key={line.purchaseId}>
+          {data.purchases.find((item) => item.id === line.purchaseId)?.concept ?? line.purchaseId} · {formatPdfMoney(line.amountInCents)}
+        </li>)}</ul>
+      </div>
+      <div>
+        <strong>Cargos que se revertirán</strong>
+        <ul>{session.allocations.map((share) => <li key={share.personId}>
+          {data.people.find((person) => person.id === share.personId)?.name ?? share.personId} · {formatPdfMoney(share.amountInCents)}
+        </li>)}</ul>
+      </div>
+      <label>Motivo de la anulación<input name="reason" maxLength={300} disabled={busy} required /></label>
+      <button type="submit" className="bodeguica-admin-primary" disabled={busy}>Confirmar anulación del consumo</button>
+    </form>
+  </details>
+}
+
 function contributionLabel(item: BodeguicaContribution, people: readonly Person[]): string {
   const name = people.find((person) => person.id === item.personId)?.name ?? item.personId
   return `${name} · ${formatPdfDate(item.date)} · ${formatPdfMoney(item.amountInCents)}`
@@ -161,6 +201,7 @@ const auditLabels = {
   purchase: 'Corrección de compra',
   purchaseCancellation: 'Anulación de compra',
   consumption: 'Corrección de consumo',
+  consumptionCancellation: 'Anulación de consumo',
   restore: 'Restauración',
 }
 
@@ -173,6 +214,7 @@ function describeAudit(entry: BodeguicaAudit, people: readonly Person[]): string
     return `${label(entry.before)} → ${label(entry.after)}`
   }
   const label = (item: BodeguicaConsumption) => `${formatPdfDate(item.date)} · ${item.participantIds.length} participantes · ${formatPdfMoney(item.lines.reduce((sum, line) => sum + line.amountInCents, 0))}`
+  if (entry.kind === 'consumptionCancellation') return label(entry.before)
   return `${label(entry.before)} → ${label(entry.after)}`
 }
 
@@ -229,7 +271,12 @@ export function BodeguicaAdministrationPage({ group, pin }: { group: Group; pin:
       await execute<BodeguicaAudit>(request)
       setSelection(null)
       setPrepared(null)
-      setMessage(request.action === 'cancelPurchase' ? 'Compra anulada y registrada en la auditoría.' : 'Corrección registrada en la auditoría.')
+      const message = {
+        cancelPurchase: 'Compra anulada y registrada en la auditoría.',
+        cancelConsumption: 'Consumo anulado y registrado en la auditoría.',
+      }
+      setMessage(request.action === 'cancelPurchase' || request.action === 'cancelConsumption'
+        ? message[request.action] : 'Corrección registrada en la auditoría.')
       await reload()
     })
   }
@@ -278,8 +325,11 @@ export function BodeguicaAdministrationPage({ group, pin }: { group: Group; pin:
   const activePurchases = data?.purchases.filter((purchase) => !purchase.cancelled) ?? []
   const selectedPurchase = selection?.kind === 'purchase' ? activePurchases.find((purchase) => purchase.id === selection.id) : undefined
   const activePeople = data?.people.filter((person) => person.isActive).length ?? 0
-  const movements = { contribution: data?.contributions, purchase: activePurchases, consumption: data?.consumptions }
-  const selectedRevision = selection && movements[selection.kind]?.find((item) => item.id === selection.id)?.revision
+  const activeConsumptions = data?.consumptions.filter((session) => !session.cancelled) ?? []
+  const selectedConsumption = selection?.kind === 'consumption' ? activeConsumptions.find((session) => session.id === selection.id) : undefined
+  const movements = { contribution: data?.contributions, purchase: activePurchases, consumption: activeConsumptions }
+  const selectedMovement = selection && movements[selection.kind]?.find((item) => item.id === selection.id)
+  const selectedRevision = selectedMovement?.revision
 
   return <section className="bodeguica-administration" aria-labelledby="bodeguica-admin-title">
     <div className="section-heading bodeguica-page-heading">
@@ -314,13 +364,14 @@ export function BodeguicaAdministrationPage({ group, pin }: { group: Group; pin:
           <label>Consumo<select value={selection?.kind === 'consumption' ? selection.id : ''} disabled={busy}
             onChange={(event) => setSelection(event.target.value ? { kind: 'consumption', id: event.target.value } : null)}>
             <option value="">Selecciona un consumo</option>
-            {data.consumptions.map((item) => <option key={item.id} value={item.id}>
+            {activeConsumptions.map((item) => <option key={item.id} value={item.id}>
               {formatPdfDate(item.date)} · {formatPdfMoney(item.lines.reduce((sum, line) => sum + line.amountInCents, 0))}
             </option>)}
           </select></label>
         </div>
-        {selection && <EditMovement key={selection.kind + selection.id + (selectedRevision ?? '')} selection={selection} data={data} busy={busy} onSave={correct} />}
+        {selection && selectedMovement && <EditMovement key={selection.kind + selection.id + (selectedRevision ?? '')} selection={selection} data={data} busy={busy} onSave={correct} />}
         {selectedPurchase && data.cancelPurchaseEnabled === true && <CancelPurchase key={selectedPurchase.id + (selectedRevision ?? '')} purchase={selectedPurchase} busy={busy} onSave={correct} />}
+        {selectedConsumption && data.cancelConsumptionEnabled === true && <CancelConsumption key={selectedConsumption.id + (selectedRevision ?? '')} session={selectedConsumption} data={data} busy={busy} onSave={correct} />}
       </section>
 
       <section className="bodeguica-panel bodeguica-admin-panel" aria-labelledby="bodeguica-backup-title">

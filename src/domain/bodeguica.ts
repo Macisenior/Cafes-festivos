@@ -29,6 +29,7 @@ export interface BodeguicaConsumptionLine {
 
 /** El ID estable permite reenviar la misma operación tras un fallo de comunicación. */
 export interface BodeguicaConsumption {
+  cancelled?: true
   id: string
   groupId: GroupId
   date: MovementDate
@@ -46,7 +47,7 @@ export interface BodeguicaCashTotals {
 export type BodeguicaOperation =
   | { action: 'contribute'; input: Omit<NewContributionInput, 'groupId'> }
   | { action: 'purchase'; input: Omit<BodeguicaPurchase, 'groupId' | 'consumedAmountInCents'> }
-  | { action: 'consume'; input: Omit<BodeguicaConsumption, 'groupId' | 'allocations'> }
+  | { action: 'consume'; input: Omit<BodeguicaConsumption, 'groupId' | 'allocations' | 'cancelled'> }
 
 export interface BodeguicaOperationalState {
   people: readonly Pick<Person, 'id' | 'name'>[]

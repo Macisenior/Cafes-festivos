@@ -4,7 +4,7 @@ import { createBodeguicaSummary, inBodeguicaDateRange, isBodeguicaDateRangeValid
 import type { DateRange } from './dates'
 
 function snapshot(state: BodeguicaInformationState, includes: (date: string | null) => boolean) {
-  const consumptions = state.consumptions.filter((item) => includes(item.date))
+  const consumptions = state.consumptions.filter((item) => !item.cancelled && includes(item.date))
   const consumed = new Map<string, number>()
   for (const session of consumptions) {
     for (const line of session.lines) consumed.set(line.purchaseId, (consumed.get(line.purchaseId) ?? 0) + line.amountInCents)
