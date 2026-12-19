@@ -1,0 +1,78 @@
+.bodeguica-consumption-record > .bodeguica-record-heading small {
+  display: block;
+  margin-top: 0.15rem;
+  color: #42685b;
+}
+
+.bodeguica-consumption-sections {
+  display: grid;
+  align-items: start;
+  gap: 0.45rem;
+  margin-top: 0.55rem;
+}
+
+.bodeguica-consumption-sections > details {
+  min-width: 0;
+  margin: 0;
+  border: 1px solid #dce8e2;
+  border-radius: 0.55rem;
+  background: #fff;
+}
+
+.bodeguica-consumption-section-heading {
+  display: grid;
+  grid-template-columns: 0.55rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.48rem 0.65rem;
+  border-radius: inherit;
+  font-size: 0.88rem;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.bodeguica-consumption-section-heading::-webkit-details-marker {
+  display: none;
+}
+
+.bodeguica-consumption-section-heading::before {
+  content: '';
+  width: 0.38rem;
+  height: 0.38rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+
+.bodeguica-consumption-sections > details[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.bodeguica-consumption-amount {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.bodeguica-consumption-lines {
+  margin: 0;
+  padding: 0 0.65rem 0 1.7rem;
+  list-style: none;
+}
+
+.bodeguica-consumption-lines > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  padding: 0.44rem 0;
+  border-top: 1px solid #e8f0ec;
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 700px) {
+  .bodeguica-consumption-sections {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

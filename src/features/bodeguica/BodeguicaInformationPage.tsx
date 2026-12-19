@@ -6,6 +6,7 @@ import type { DateRange } from '../../domain/dates'
 import type { Group } from '../../domain/entities'
 import { FirestoreV4OperationalFunctionsClient, type OperationalCredential } from '../../infrastructure/functions/firestore-v4-operational-functions-client'
 import { formatPdfDate, formatPdfMoney } from '../administracion/historical-pdf'
+import { BodeguicaConsumptionRecord } from './BodeguicaConsumptionRecord'
 import { BodeguicaPurchaseCard } from './BodeguicaPurchaseCard'
 import './bodeguica-information.css'
 
@@ -136,14 +137,7 @@ function BodeguicaReports({ data }: { data: BodeguicaInformationState }) {
       </ReportSection>
         <ReportSection title="Historial de consumos" summary={movementSummary(consumptions.length, consumptions.reduce((sum, item) => sum + item.lines.reduce((total, line) => total + line.amountInCents, 0), 0))}>
         {consumptions.length === 0 ? <p>No hay consumos en las fechas seleccionadas.</p> : <ProgressiveHistory key={rangeKey} items={consumptions} render={(entries) => <ul className="bodeguica-records bodeguica-history">
-          {entries.map((item) => <li key={item.id}>
-            <div className="bodeguica-record-heading"><strong>{formatPdfDate(item.date)}</strong>
-              <strong>{formatPdfMoney(item.lines.reduce((total, line) => total + line.amountInCents, 0))}</strong></div>
-            <details><summary>Compras y reparto</summary>
-              <ul>{item.lines.map((line) => <li key={line.purchaseId}>{purchaseNames.get(line.purchaseId) ?? line.purchaseId} · {formatPdfMoney(line.amountInCents)}</li>)}</ul>
-              <ul>{item.allocations.map((line) => <li key={line.personId}>{personNames.get(line.personId) ?? line.personId} · {formatPdfMoney(line.amountInCents)}</li>)}</ul>
-            </details>
-          </li>)}
+          {entries.map((item) => <BodeguicaConsumptionRecord key={item.id} item={item} purchaseNames={purchaseNames} personNames={personNames} />)}
         </ul>} />}
       </ReportSection>
     </>}
