@@ -6,7 +6,7 @@ import type { DateRange } from '../../domain/dates'
 import type { Group } from '../../domain/entities'
 import { FirestoreV4OperationalFunctionsClient, type OperationalCredential } from '../../infrastructure/functions/firestore-v4-operational-functions-client'
 import { formatPdfDate, formatPdfMoney } from '../administracion/historical-pdf'
-import { BodeguicaConsumptionRecord } from './BodeguicaConsumptionRecord'
+import { BodeguicaConsumptionHistory } from './BodeguicaConsumptionHistory'
 import { BodeguicaPurchaseCard } from './BodeguicaPurchaseCard'
 import './bodeguica-information.css'
 
@@ -37,13 +37,13 @@ function ProgressiveHistory<T>({ items, render }: { items: readonly T[]; render:
   </>
 }
 
-function BodeguicaReports({ data }: { data: BodeguicaInformationState }) {
+function BodeguicaReports({ data, groupName, refresh }: {
+  data: BodeguicaInformationState; groupName: string; refresh: () => Promise<BodeguicaInformationState>
+}) {
   const [range, setRange] = useState(emptyRange)
   const [personId, setPersonId] = useState('')
   const summary = useMemo(() => createBodeguicaSummary(data), [data])
   const people = useMemo(() => [...summary.balances].sort((a, b) => a.name.localeCompare(b.name, 'es')), [summary])
-  const purchaseNames = useMemo(() => new Map(data.purchases.map((item) => [item.id, item.concept])), [data.purchases])
-  const personNames = useMemo(() => new Map(data.people.map((item) => [item.id, item.name])), [data.people])
   const selectedPerson = people.find((person) => person.id === personId) ?? people[0]
   const validRange = isBodeguicaDateRangeValid(range)
   const statement = selectedPerson && validRange ? createBodeguicaStatement(data, selectedPerson.id, range) : null
@@ -136,9 +136,8 @@ function BodeguicaReports({ data }: { data: BodeguicaInformationState }) {
         </div>} />}
       </ReportSection>
         <ReportSection title="Historial de consumos" summary={movementSummary(consumptions.length, consumptions.reduce((sum, item) => sum + item.lines.reduce((total, line) => total + line.amountInCents, 0), 0))}>
-        {consumptions.length === 0 ? <p>No hay consumos en las fechas seleccionadas.</p> : <ProgressiveHistory key={rangeKey} items={consumptions} render={(entries) => <ul className="bodeguica-records bodeguica-history">
-          {entries.map((item) => <BodeguicaConsumptionRecord key={item.id} item={item} purchaseNames={purchaseNames} personNames={personNames} />)}
-        </ul>} />}
+        <BodeguicaConsumptionHistory key={rangeKey} consumptions={consumptions} allConsumptions={data.consumptions} purchases={data.purchases}
+          people={data.people} groupName={groupName} refresh={refresh} />
       </ReportSection>
     </>}
   </>
@@ -171,6 +170,6 @@ export function BodeguicaInformationPage({ group, pin }: { group: Group; pin: Op
     </div>
     {loading && <p role="status">Cargando la información de Bodeguica…</p>}
     {error && <p className="form-error" role="alert">No se ha podido cargar Bodeguica: {error}</p>}
-    {data && <BodeguicaReports data={data} />}
+    {data && <BodeguicaReports data={data} groupName={group.name} refresh={() => client.readBodeguicaInformation(pin, group.id)} />}
   </section>
 }

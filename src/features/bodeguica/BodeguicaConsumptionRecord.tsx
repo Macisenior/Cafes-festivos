@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { BodeguicaConsumption } from '../../domain/bodeguica'
 import { formatPdfDate, formatPdfMoney } from '../administracion/historical-pdf'
 import './bodeguica-consumption-history.css'
@@ -22,10 +23,11 @@ function ConsumptionSection({ title, rows, total }: { title: string; rows: reado
   </details>
 }
 
-export function BodeguicaConsumptionRecord({ item, purchaseNames, personNames }: {
+export function BodeguicaConsumptionRecord({ item, purchaseNames, personNames, children }: {
   item: BodeguicaConsumption
   purchaseNames: ReadonlyMap<string, string>
   personNames: ReadonlyMap<string, string>
+  children?: ReactNode
 }) {
   const products = item.lines.map(({ purchaseId, amountInCents }) => ({
     id: purchaseId, name: purchaseNames.get(purchaseId) ?? purchaseId, amountInCents,
@@ -47,5 +49,6 @@ export function BodeguicaConsumptionRecord({ item, purchaseNames, personNames }:
       <ConsumptionSection title="Productos consumidos" rows={products} total={consumed} />
       <ConsumptionSection title="Reparto entre participantes" rows={shares} total={distributed} />
     </div>
+    {children}
   </li>
 }

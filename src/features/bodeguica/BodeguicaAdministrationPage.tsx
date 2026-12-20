@@ -7,6 +7,8 @@ import { formatPdfDate, formatPdfMoney } from '../administracion/historical-pdf'
 import { eurosToCents } from '../aportaciones/cash-contribution-request'
 import { BodeguicaNotebook } from './BodeguicaNotebook'
 import { BodeguicaManagementReport } from './BodeguicaManagementReport'
+import { BodeguicaConsumptionHistory } from './BodeguicaConsumptionHistory'
+import type { CompleteConsumptionPdf } from './bodeguica-consumption-pdf'
 import { BodeguicaPeople } from './BodeguicaPeople'
 import './bodeguica-information.css'
 
@@ -348,6 +350,15 @@ export function BodeguicaAdministrationPage({ group, pin }: { group: Group; pin:
       </details>
       {notebookAvailable && <BodeguicaNotebook unitsEnabled={notebookUnitsEnabled} execute={execute} onPurchase={reload} disabled={busy} revision={data.generatedAt} />}
       <BodeguicaManagementReport data={data} />
+      <details className="bodeguica-panel bodeguica-admin-panel bodeguica-disclosure">
+        <summary><strong>Historial de consumos</strong><small>{activeConsumptions.length}</small></summary>
+        <div className="bodeguica-disclosure-content">
+          <BodeguicaConsumptionHistory {...data} groupName={data.group.name}
+            consumptions={[...activeConsumptions].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))}
+            loadComplete={(input) => execute<CompleteConsumptionPdf>({ action: 'completeConsumptionPdf', input })}
+            refresh={() => execute<BodeguicaBackup>({ action: 'export' })} />
+        </div>
+      </details>
       <section className="bodeguica-panel bodeguica-admin-panel" aria-labelledby="bodeguica-corrections-title">
         <h3 id="bodeguica-corrections-title">Correcciones</h3>
         <div className="bodeguica-admin-fields bodeguica-correction-fields">

@@ -83,10 +83,13 @@ export type BodeguicaPersonRequest =
   | { action: 'addExistingPerson'; input: { sourceGroupId: string; personId: string } }
   | { action: 'deactivatePerson' | 'reactivatePerson'; input: { personId: string } }
 
+export type ConsumptionPdfSelection = { scope: 'single'; id: string } | { scope: 'accumulated' }
+
 export type BodeguicaAdministrationRequest =
   | NotebookRequest
   | BodeguicaPersonRequest
   | { action: 'listPersonCandidates' }
+  | { action: 'completeConsumptionPdf'; input: ConsumptionPdfSelection }
   | BodeguicaCorrectionRequest
   | { action: 'export' }
   | { action: 'previewRestore'; backup: unknown }
